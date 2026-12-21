@@ -12,15 +12,7 @@ const page = async () => {
     return <div>User not found</div>;
   }
 
-  const { data, error, message } = await getWishlistByUserId();
-
-  if (error) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        {error}
-      </div>
-    );
-  }
+  const { data, message } = await getWishlistByUserId();
 
   if (!data) {
     return (

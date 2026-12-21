@@ -7,10 +7,8 @@ type Props = {
 
 const SpecificationTable = ({ product }: Props) => {
   let {
-    description,
     brand,
     availabilityStatus,
-    dimensions,
     minimumOrderQuantity,
     returnPolicy,
     shippingInformation,
@@ -18,16 +16,11 @@ const SpecificationTable = ({ product }: Props) => {
     warrantyInformation,
     weight,
   } = product;
+  const { dimensions } = product;
 
   // Set default values if they are null, undefined, or empty
-  description = description ?? "";
   brand = brand ?? "";
   availabilityStatus = availabilityStatus ?? "";
-  dimensions = dimensions ?? {
-    depth: 0,
-    height: 0,
-    width: 0,
-  };
   minimumOrderQuantity = minimumOrderQuantity ?? 0;
   returnPolicy = returnPolicy ?? "";
   shippingInformation = shippingInformation ?? "";
@@ -36,10 +29,6 @@ const SpecificationTable = ({ product }: Props) => {
   weight = weight ?? 0;
 
   const Specifications = [
-    {
-      label: "Description",
-      value: description,
-    },
     {
       label: "Brand",
       value: brand,
@@ -50,11 +39,15 @@ const SpecificationTable = ({ product }: Props) => {
     },
     {
       label: "Dimensions",
-      value: `${dimensions.depth} x ${dimensions.height} x ${dimensions.width}`,
+      value: dimensions
+        ? `${dimensions.depth} × ${dimensions.height} × ${dimensions.width}`
+        : "",
     },
     {
       label: "Minimum Order Quantity",
-      value: `${minimumOrderQuantity} unit`,
+      value: minimumOrderQuantity
+        ? `${minimumOrderQuantity} ${minimumOrderQuantity > 1 ? "units" : "unit"}`
+        : "",
     },
     {
       label: "Return Policy",
@@ -74,22 +67,24 @@ const SpecificationTable = ({ product }: Props) => {
     },
     {
       label: "Weight",
-      value: weight + " gm",
+      value: weight ? `${weight} kg` : "",
     },
   ];
 
   return (
-    <div className="mt-5 flex h-full w-full flex-col divide-y border">
+    <div className="flex w-full flex-col divide-y rounded-xl border">
       <div className="p-5 text-xl font-medium">Specifications</div>
       {Specifications.map(({ label, value }, index) => {
         return (
           value && (
             <div
               key={index}
-              className="grid grid-cols-12 gap-5 p-5 text-xs font-medium"
+              className="grid grid-cols-12 gap-5 px-5 py-3.5 text-sm"
             >
-              <div className="col-span-3 text-muted-foreground">{label}</div>
-              <div className="col-span-9">{value}</div>
+              <div className="col-span-5 text-muted-foreground sm:col-span-3">
+                {label}
+              </div>
+              <div className="col-span-7 sm:col-span-9">{value}</div>
             </div>
           )
         );

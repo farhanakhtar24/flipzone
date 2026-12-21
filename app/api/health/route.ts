@@ -1,6 +1,9 @@
 import { db } from "@/db";
 import { NextResponse } from "next/server";
 
+// Without this the check runs once at build time instead of on each request
+export const dynamic = "force-dynamic";
+
 /**
  * Liveness/readiness probe for Docker, uptime checks, and CI. Verifies DB
  * connectivity with a lightweight command rather than a collection read.

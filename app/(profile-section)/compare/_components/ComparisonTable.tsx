@@ -5,13 +5,9 @@ import {
   ProductWithCategories,
 } from "@/actions/comparison.action";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
+import { categoryLabel } from "@/constant/CategoryGroups";
 import { priceFormatter } from "@/util/helper";
 import { Star, X } from "lucide-react";
 import Image from "next/image";
@@ -23,22 +19,13 @@ type Props = {
 };
 
 const ComparisonTable = ({ products }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const handleRemove = async (productId: string) => {
     setRemovingId(productId);
-    const { error, message } = await addProductToComparison({
-      productId,
-      isCompared: false,
-    });
+    report(await addProductToComparison({ productId, isCompared: false }));
     setRemovingId(null);
-
-    if (error) {
-      toast({ title: message, description: error, variant: "destructive" });
-    } else if (message) {
-      toast({ title: message, variant: "success" });
-    }
   };
 
   const rows: {
@@ -104,7 +91,7 @@ const ComparisonTable = ({ products }: Props) => {
       label: "Category",
       render: (p) =>
         p.categories.length > 0
-          ? p.categories.map((c) => c.category.name).join(", ")
+          ? p.categories.map((c) => categoryLabel(c.category.name)).join(", ")
           : "—",
     },
     {
@@ -113,7 +100,9 @@ const ComparisonTable = ({ products }: Props) => {
         p.stock > 0 ? (
           <span>{p.stock} in stock</span>
         ) : (
-          <span className="text-destructive">Out of stock</span>
+          <span className="text-destructive dark:text-red-400">
+            Out of stock
+          </span>
         ),
     },
     { label: "SKU", render: (p) => p.sku ?? "—" },
@@ -150,7 +139,7 @@ const ComparisonTable = ({ products }: Props) => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-destructive"
+                    className="text-destructive dark:text-red-400"
                     onClick={() => handleRemove(p.id)}
                     disabled={removingId === p.id}
                   >
@@ -187,7 +176,7 @@ const ComparisonTable = ({ products }: Props) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-destructive"
+                className="h-8 w-8 text-destructive dark:text-red-400"
                 onClick={() => handleRemove(p.id)}
                 disabled={removingId === p.id}
               >

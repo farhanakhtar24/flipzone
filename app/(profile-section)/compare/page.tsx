@@ -1,6 +1,7 @@
 import { getComparisonProducts } from "@/actions/comparison.action";
 import { auth } from "@/auth";
 import ComparisonTable from "./_components/ComparisonTable";
+import EmptyState from "@/components/EmptyState";
 import { Scale } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -18,29 +19,30 @@ const ComparePage = async () => {
     );
   }
 
-  const { data: products, error } = await getComparisonProducts();
+  const { data: products, message } = await getComparisonProducts();
 
-  if (error) {
+  if (!products) {
     return (
-      <div className="p-10 text-center text-destructive">{error}</div>
-    );
-  }
-
-  if (!products || products.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 p-20 text-center">
-        <Scale className="h-12 w-12 text-muted-foreground" />
-        <h2 className="text-xl font-semibold">Nothing to compare</h2>
-        <p className="max-w-md text-muted-foreground">
-          Add products to your comparison list from any product page by checking
-          the &quot;Compare&quot; checkbox.
-        </p>
+      <div className="p-10 text-center text-destructive dark:text-red-400">
+        {message}
       </div>
     );
   }
 
+  if (products.length === 0) {
+    return (
+      <EmptyState
+        icon={Scale}
+        title="Nothing to compare yet"
+        description="Tick “Compare” on up to four product pages to see them side by side."
+        actionLabel="Find products"
+        actionHref="/products"
+      />
+    );
+  }
+
   return (
-    <div className="w-full p-6">
+    <div className="w-full">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">
         Compare Products ({products.length})
       </h1>

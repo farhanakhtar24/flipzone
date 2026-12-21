@@ -7,9 +7,9 @@ import {
   serverErrorResponse,
   unauthorizedResponse,
 } from "@/lib/auth-guard";
+import { CANCELLABLE_STATUSES } from "@/constant/OrderTransitions";
+import { cancelAndRefundOrder } from "@/lib/cancel-order";
 import { revalidatePath } from "next/cache";
-
-const CANCELLABLE_STATUSES = ["PENDING", "PAID", "PLACED"] as const;
 
 export const cancelOrder = async (
   orderId: string,
@@ -31,11 +31,7 @@ export const cancelOrder = async (
       return { statusCode: 404, success: false, message: "Order not found." };
     }
 
-    if (
-      !CANCELLABLE_STATUSES.includes(
-        order.status as (typeof CANCELLABLE_STATUSES)[number],
-      )
-    ) {
+    if (!CANCELLABLE_STATUSES.includes(order.status)) {
       return {
         statusCode: 400,
         success: false,
@@ -43,30 +39,9 @@ export const cancelOrder = async (
       };
     }
 
-    await db.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id: order.id },
-        data: { status: "CANCELLED" },
-      });
-
-      // Restore stock only if payment had been captured (stock was
-      // decremented by the webhook for PAID orders, and inline for PLACED).
-      if (order.status !== "PENDING") {
-        for (const item of order.items) {
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { increment: item.quantity } },
-          });
-        }
-      }
-    });
-
-    revalidatePath("/", "layout");
-    return {
-      statusCode: 200,
-      success: true,
-      message: "Order cancelled successfully.",
-    };
+    const result = await cancelAndRefundOrder(order);
+    if (result.success) revalidatePath("/", "layout");
+    return result;
   } catch (error) {
     console.error("Error cancelling order:", error);
     return serverErrorResponse("Failed to cancel the order.");
@@ -97,14 +72,6 @@ export const getUserOrders = async (): Promise<
         },
       },
     });
-
-    if (!orders || orders.length === 0) {
-      return {
-        statusCode: 404,
-        success: false,
-        message: "No orders found.",
-      };
-    }
 
     const orderSummaries: IOrderSummary[] = orders.map((order) => ({
       orderId: order.id,

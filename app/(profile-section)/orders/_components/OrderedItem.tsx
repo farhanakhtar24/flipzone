@@ -1,45 +1,69 @@
-import { CardTitle } from "@/components/ui/card";
+"use client";
+import { addToCart } from "@/actions/product.action";
+import { Button } from "@/components/ui/button";
+import { useCartDrawer } from "@/context/CartDrawerContext";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { IorderedItemWithProduct } from "@/interfaces/actionInterface";
 import { priceFormatter } from "@/util/helper";
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import React, { useState } from "react";
 
 type Props = {
   item: IorderedItemWithProduct;
 };
 
 const OrderedItem = ({ item }: Props) => {
-  const { quantity, unitPrice, title, thumbnail } = item;
+  const { quantity, unitPrice, title, thumbnail, productId } = item;
+  const { setOpen } = useCartDrawer();
+  const report = useActionFeedback();
+  const [adding, setAdding] = useState(false);
+
+  const buyAgain = async () => {
+    setAdding(true);
+    if (report(await addToCart({ productId }), { silentSuccess: true })) {
+      setOpen(true);
+    }
+    setAdding(false);
+  };
 
   return (
-    <Link href={`/products/${item.productId}`}>
-      <div className="flex flex-col gap-5 rounded border p-5 sm:flex-row">
-        {thumbnail && (
+    <div className="flex gap-4 rounded-lg border bg-card p-4">
+      {thumbnail && (
+        <Link
+          href={`/products/${productId}`}
+          className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-secondary"
+        >
           <Image
             src={thumbnail}
             alt={title}
-            width={120}
-            height={120}
-            className="aspect-square h-auto w-full rounded object-cover sm:w-[15%]"
+            fill
+            sizes="80px"
+            className="object-cover"
           />
-        )}
-        <div className="flex w-full flex-col justify-between sm:w-[85%]">
-          <p className="text-xl font-semibold">{title}</p>
-          <div className="flex w-full flex-col gap-2">
-            <p className="text-sm text-muted-foreground">
-              Quantity: {quantity}
-            </p>
-            <div className="flex items-baseline gap-3">
-              <CardTitle>{priceFormatter(unitPrice)}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {priceFormatter(unitPrice * quantity)} total
-              </p>
-            </div>
-          </div>
-        </div>
+        </Link>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <Link
+          href={`/products/${productId}`}
+          className="line-clamp-2 font-semibold hover:text-primary"
+        >
+          {title}
+        </Link>
+        <p className="text-sm text-muted-foreground">
+          {quantity} × {priceFormatter(unitPrice)}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-auto w-fit"
+          disabled={adding}
+          onClick={buyAgain}
+        >
+          Buy again
+        </Button>
       </div>
-    </Link>
+    </div>
   );
 };
 

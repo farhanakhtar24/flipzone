@@ -8,10 +8,14 @@ import { requireUser, unauthorizedResponse } from "@/lib/auth-guard";
 import { serverErrorResponse } from "@/lib/auth-guard";
 import { AddToCartSchema } from "@/schemas/cart";
 import { Prisma, Product } from "@prisma/client";
+import { PURCHASED_STATUSES } from "@/constant/OrderTransitions";
 import { revalidatePath } from "next/cache";
 
 // Sort fields that are safe to expose to the client
-const SORTABLE_FIELDS: Record<string, keyof Prisma.ProductOrderByWithRelationInput> = {
+const SORTABLE_FIELDS: Record<
+  string,
+  keyof Prisma.ProductOrderByWithRelationInput
+> = {
   price: "price",
   rating: "rating",
   title: "title",
@@ -19,24 +23,36 @@ const SORTABLE_FIELDS: Record<string, keyof Prisma.ProductOrderByWithRelationInp
   discountPercentage: "discountPercentage",
 };
 
-export const getAllProducts = async (
-  filters?: {
-    search?: string;
-    priceRange?: [number, number];
-    rating?: number;
-    discountPercentage?: number;
-    brand?: string;
-    category?: string;
-    sortBy?: string;
-    inStock?: string;
-    page?: number;
-    pageSize?: number;
-  },
-): Promise<ApiResponse<Product[]> & { totalCount?: number }> => {
+const MAX_CLIENT_IDS = 12;
+
+/**
+ * Ids that come from the visitor's localStorage: drop anything that isn't a
+ * Mongo ObjectId (Prisma throws on those) and cap the list.
+ */
+const sanitizeProductIds = (ids: unknown): string[] =>
+  Array.isArray(ids)
+    ? ids
+        .filter(
+          (id): id is string =>
+            typeof id === "string" && /^[a-f\d]{24}$/i.test(id),
+        )
+        .slice(0, MAX_CLIENT_IDS)
+    : [];
+
+export const getAllProducts = async (filters?: {
+  search?: string;
+  priceRange?: [number, number];
+  rating?: number;
+  discountPercentage?: number;
+  brand?: string;
+  category?: string;
+  sortBy?: string;
+  inStock?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<ApiResponse<Product[]> & { totalCount?: number }> => {
   const session = await requireUser();
   if (!session) return unauthorizedResponse();
-
-  const userId = session.user.id;
 
   try {
     // Parse comma-separated multi-select values
@@ -48,6 +64,7 @@ export const getAllProducts = async (
       ...(filters?.search && {
         OR: [
           { title: { contains: filters.search, mode: "insensitive" } },
+          { brand: { contains: filters.search, mode: "insensitive" } },
           { description: { contains: filters.search, mode: "insensitive" } },
         ],
       }),
@@ -99,7 +116,9 @@ export const getAllProducts = async (
         ? Math.floor(filters.page)
         : undefined;
     const pageSize =
-      filters?.pageSize && Number.isFinite(filters.pageSize) && filters.pageSize > 0
+      filters?.pageSize &&
+      Number.isFinite(filters.pageSize) &&
+      filters.pageSize > 0
         ? Math.min(Math.floor(filters.pageSize), 48)
         : 24;
 
@@ -121,7 +140,9 @@ export const getAllProducts = async (
     };
   } catch (error) {
     console.error("Error fetching products:", error);
-    return serverErrorResponse("Failed to fetch products. Please try again later.");
+    return serverErrorResponse(
+      "Failed to fetch products. Please try again later.",
+    );
   }
 };
 
@@ -129,16 +150,14 @@ export const getAllProducts = async (
 export const getProductsByIds = async (
   ids: string[],
 ): Promise<ApiResponse<Product[]>> => {
-  const session = await requireUser();
-  if (!session) return unauthorizedResponse();
-
   try {
+    const validIds = sanitizeProductIds(ids);
     const products = await db.product.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: validIds } },
     });
 
     const byId = new Map(products.map((p) => [p.id, p]));
-    const ordered = ids
+    const ordered = validIds
       .map((id) => byId.get(id))
       .filter(Boolean) as (typeof products)[number][];
 
@@ -150,7 +169,9 @@ export const getProductsByIds = async (
     };
   } catch (error) {
     console.error("Error fetching products by ids:", error);
-    return serverErrorResponse("Failed to fetch products. Please try again later.");
+    return serverErrorResponse(
+      "Failed to fetch products. Please try again later.",
+    );
   }
 };
 
@@ -211,7 +232,8 @@ export const getRelatedProducts = async (
             : 0;
         return {
           ...p,
-          score: sharedLeaves * 3 + brandBoost + priceBoost + (p.rating ?? 0) / 10,
+          score:
+            sharedLeaves * 3 + brandBoost + priceBoost + (p.rating ?? 0) / 10,
         };
       })
       .sort((a, b) => b.score - a.score)
@@ -342,7 +364,7 @@ export async function addToCart(values: {
     return {
       statusCode: 200,
       success: true,
-      message: "Product added to cart successfully.",
+      message: "Added to cart.",
     };
   } catch (error) {
     console.error("Error adding product to cart:", error);
@@ -394,12 +416,22 @@ export const getProductById = async (
           where: {
             order: {
               userId,
+              status: { in: PURCHASED_STATUSES },
             },
           },
           select: { id: true },
         },
         reviews: {
           orderBy: { date: "desc" },
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            date: true,
+            reviewerName: true,
+            productId: true,
+            reviewerId: true,
+          },
         },
       },
     });
@@ -421,6 +453,7 @@ export const getProductById = async (
       isWishlisted: wishlistItems.length > 0,
       isCompared: comparisonItems.length > 0,
       isOrdered: orderItems.length > 0,
+      hasReviewed: product.reviews.some((r) => r.reviewerId === userId),
     };
 
     return {
@@ -446,16 +479,15 @@ export interface HomeRails {
 
 /**
  * The four product rails the marketplace home page renders. "recommended" is
- * personalized from the user's own categories (wishlist/orders) when signed in
- * behavior is available, falling back to bestsellers.
+ * based on recently viewed products, or on the user's orders and wishlist; it is
+ * empty when there is nothing to go on. Works for guests: the home page is public.
  */
 export const getHomeRails = async (
-  recentIds: string[] = [],
+  clientRecentIds: string[] = [],
 ): Promise<ApiResponse<HomeRails>> => {
   const session = await requireUser();
-  if (!session) return unauthorizedResponse();
-
-  const userId = session.user.id;
+  const userId = session?.user.id;
+  const recentIds = sanitizeProductIds(clientRecentIds);
 
   try {
     const [deals, bestsellers, newArrivals, favorites] = await Promise.all([
@@ -484,6 +516,7 @@ export const getHomeRails = async (
             select: { categoryId: true },
           })
         : (async () => {
+            if (!userId) return [] as { categoryId: string }[];
             const [ordered, wishlisted] = await Promise.all([
               db.order.findMany({
                 where: { userId },
@@ -519,10 +552,6 @@ export const getHomeRails = async (
         take: 10,
       });
     }
-    if (recommended.length === 0) {
-      recommended = bestsellers;
-    }
-
     return {
       statusCode: 200,
       success: true,

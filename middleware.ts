@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PAGE_ROUTES } from "./routes";
-import { auth } from "./auth";
+import NextAuth from "next-auth";
+import authConfig from "./auth.config";
+import { signInUrl } from "./lib/callback-url";
+
+// Built from the edge-safe config: the full auth.ts needs Prisma, which cannot
+// run in middleware.
+const { auth } = NextAuth(authConfig);
 
 const protectedRoutes = [
   PAGE_ROUTES.CART,
@@ -22,8 +28,10 @@ export default async function middleware(request: NextRequest) {
   );
 
   if (isProtected && !session?.user) {
-    const absoluteURL = new URL(PAGE_ROUTES.AUTH, request.nextUrl.origin);
-    return NextResponse.redirect(absoluteURL.toString());
+    const { pathname, search, origin } = request.nextUrl;
+    return NextResponse.redirect(
+      new URL(signInUrl(`${pathname}${search}`), origin),
+    );
   }
 
   return NextResponse.next();

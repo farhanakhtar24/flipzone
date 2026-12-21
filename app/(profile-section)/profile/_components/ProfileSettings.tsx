@@ -1,17 +1,17 @@
 "use client";
-import { User } from "@prisma/client";
+import type { SafeUser } from "@/lib/users";
 import React, { useState } from "react";
 import GenderRadio from "./GenderRadio";
 import { updateUser } from "@/actions/user.action";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import EditableField from "./EditableField";
 
 type Props = {
-  user: User;
+  user: SafeUser;
 };
 
 const ProfileSettings = ({ user }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const { name, email, phone, gender } = user;
   const [nameInput, setNameInput] = useState(name);
   const [emailInput, setEmailInput] = useState(email);
@@ -29,37 +29,35 @@ const ProfileSettings = ({ user }: Props) => {
     gender: false,
   });
 
-  const handleSave = async () => {
+  type Field = keyof typeof isEditing;
+
+  const resetField: Record<Field, () => void> = {
+    name: () => setNameInput(name),
+    email: () => setEmailInput(email),
+    phone: () => setPhoneInput(phone),
+    gender: () => setGenderInput(gender),
+  };
+
+  const toggleEdit = (field: Field) => {
+    // Cancelling puts the saved value back
+    if (isEditing[field]) resetField[field]();
+    setIsEditing((prev) => ({ ...prev, [field]: !prev[field] }));
+  };
+
+  // Saves one field at a time, so an unsaved or invalid value elsewhere on the
+  // page neither blocks this save nor sneaks in with it.
+  const handleSave = async (field: Field) => {
+    const values = {
+      name: { name: nameInput ?? "" },
+      email: { email: emailInput },
+      phone: { phone: phoneInput ?? "" },
+      gender: { gender: genderInput },
+    }[field];
+
     setIsLoading(true);
-
-    const { message, error } = await updateUser({
-      name: nameInput ?? undefined,
-      email: emailInput ?? undefined,
-      phone: phoneInput ?? undefined,
-      gender: genderInput,
-    });
-
-    if (error) {
-      toast({
-        title: message,
-        description: error,
-        variant: "destructive",
-      });
-    } else if (message) {
-      toast({
-        title: message,
-        variant: "success",
-      });
-    }
-
+    const ok = report(await updateUser(values));
     setIsLoading(false);
-
-    setIsEditing({
-      name: false,
-      email: false,
-      phone: false,
-      gender: false,
-    });
+    if (ok) setIsEditing((prev) => ({ ...prev, [field]: false }));
   };
 
   return (
@@ -68,10 +66,8 @@ const ProfileSettings = ({ user }: Props) => {
         label="Name"
         value={nameInput || ""}
         isEditing={isEditing.name}
-        onEditToggle={() =>
-          setIsEditing((prev) => ({ ...prev, name: !prev.name }))
-        }
-        onSave={handleSave}
+        onEditToggle={() => toggleEdit("name")}
+        onSave={() => handleSave("name")}
         onChange={setNameInput}
         isLoading={isLoading}
       />
@@ -79,10 +75,8 @@ const ProfileSettings = ({ user }: Props) => {
         label="Email"
         value={emailInput}
         isEditing={isEditing.email}
-        onEditToggle={() =>
-          setIsEditing((prev) => ({ ...prev, email: !prev.email }))
-        }
-        onSave={handleSave}
+        onEditToggle={() => toggleEdit("email")}
+        onSave={() => handleSave("email")}
         onChange={setEmailInput}
         isLoading={isLoading}
       />
@@ -90,10 +84,8 @@ const ProfileSettings = ({ user }: Props) => {
         label="Phone"
         value={phoneInput || ""}
         isEditing={isEditing.phone}
-        onEditToggle={() =>
-          setIsEditing((prev) => ({ ...prev, phone: !prev.phone }))
-        }
-        onSave={handleSave}
+        onEditToggle={() => toggleEdit("phone")}
+        onSave={() => handleSave("phone")}
         onChange={setPhoneInput}
         isLoading={isLoading}
       />
@@ -102,10 +94,8 @@ const ProfileSettings = ({ user }: Props) => {
         onChange={(newGender) => setGenderInput(newGender)}
         disabled={!isEditing.gender}
         isEditing={isEditing.gender}
-        onEditToggle={() =>
-          setIsEditing((prev) => ({ ...prev, gender: !prev.gender }))
-        }
-        onSave={handleSave}
+        onEditToggle={() => toggleEdit("gender")}
+        onSave={() => handleSave("gender")}
         isLoading={isLoading}
       />
     </div>

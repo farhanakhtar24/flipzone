@@ -3,7 +3,7 @@
 import { cancelOrder } from "@/actions/order.action";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/spinner";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { useState } from "react";
 
 type Props = {
@@ -14,39 +14,59 @@ type Props = {
 const CANCELLABLE = new Set(["PENDING", "PAID", "PLACED"]);
 
 const CancelOrderButton = ({ orderId, status }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   if (!CANCELLABLE.has(status)) return null;
 
   const handleCancel = async () => {
     setLoading(true);
-    const { message, error } = await cancelOrder(orderId);
+    report(await cancelOrder(orderId));
     setLoading(false);
-
-    toast({
-      title: message,
-      description: error,
-      variant: error ? "destructive" : "success",
-    });
+    setConfirming(false);
   };
 
+  if (!confirming) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setConfirming(true)}
+        className="text-muted-foreground"
+      >
+        Cancel order
+      </Button>
+    );
+  }
+
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={loading}
-      onClick={handleCancel}
-      className="text-destructive"
-    >
-      {loading ? (
-        <span className="inline-flex h-4 w-4">
-          <Spinner />
-        </span>
-      ) : (
-        "Cancel order"
-      )}
-    </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={loading}
+        onClick={() => setConfirming(false)}
+      >
+        Keep order
+      </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={loading}
+        onClick={handleCancel}
+      >
+        {loading ? (
+          <span className="inline-flex h-4 w-4">
+            <Spinner className="text-destructive-foreground" />
+          </span>
+        ) : status === "PENDING" ? (
+          "Yes, cancel"
+        ) : (
+          "Cancel and refund"
+        )}
+      </Button>
+    </div>
   );
 };
 

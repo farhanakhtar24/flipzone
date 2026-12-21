@@ -17,8 +17,11 @@ export const getNavbarCounts = async (): Promise<
 
   const userId = session.user.id;
 
-  const [cartCount, wishlistCount] = await Promise.all([
-    db.cartItem.count({ where: { cart: { userId } } }),
+  const [cartUnits, wishlistCount] = await Promise.all([
+    db.cartItem.aggregate({
+      where: { cart: { userId } },
+      _sum: { quantity: true },
+    }),
     db.wishlistItem.count({ where: { wishlist: { userId } } }),
   ]);
 
@@ -26,6 +29,6 @@ export const getNavbarCounts = async (): Promise<
     statusCode: 200,
     success: true,
     message: "Navbar counts fetched.",
-    data: { cartCount, wishlistCount },
+    data: { cartCount: cartUnits._sum.quantity ?? 0, wishlistCount },
   };
 };

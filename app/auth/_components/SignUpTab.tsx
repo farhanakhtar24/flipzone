@@ -1,16 +1,7 @@
 "use client";
 import React, { useState } from "react";
-import { useToast } from "@/hooks/use-toast";
 import { signUp } from "@/actions/auth.action";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TabsContent } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
@@ -20,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -27,117 +19,92 @@ import {
 } from "@/components/ui/form";
 import Spinner from "@/components/ui/spinner";
 import FormError from "@/components/ui/form-error";
-import { ToastAction } from "@/components/ui/toast";
 
-// type Props = {};
-
-const SignUpTab = () => {
+const SignUpTab = ({ callbackUrl }: { callbackUrl: string }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
-  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof SignUpSchema>>({
     resolver: zodResolver(SignUpSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      password: "",
-    },
+    defaultValues: { name: "", email: "", password: "" },
   });
 
   const handleSignUp = async (values: z.infer<typeof SignUpSchema>) => {
     setLoading(true);
-
-    const res = await signUp(values);
-
-    if (res?.error) {
-      setError(res.error);
-    } else {
-      toast({
-        title: "Registration successful.",
-        description: "You have been successfully registered.",
-        variant: "success",
-        action: <ToastAction altText="Close">Close</ToastAction>,
-      });
-    }
+    setError("");
+    // On success the server signs the new user in and redirects
+    const res = await signUp(values, callbackUrl);
+    if (res?.error) setError(res.error);
     setLoading(false);
   };
 
   return (
-    <TabsContent value="sign-up">
-      <Card>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSignUp)}>
-            <CardHeader>
-              <CardTitle>Sign Up</CardTitle>
-              <CardDescription>
-                Sign up with your account details.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="PedroDuarte" type="text" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder="PedroDuarte@xyz.com"
-                        type="email"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="••••••" type="password" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormError message={error} />
-            </CardContent>
-            <CardFooter className="flex flex-col gap-6">
-              <Button
-                className="flex w-full gap-2 bg-blue-700 hover:bg-blue-600/85"
-                disabled={loading || !form.formState.isValid}
-                type="submit"
-              >
-                {loading ? (
-                  <div className="h-5 w-5">
-                    <Spinner />
-                  </div>
-                ) : (
-                  "Sign Up"
-                )}
-              </Button>
-            </CardFooter>
-          </form>
-        </Form>
-      </Card>
+    <TabsContent value="sign-up" className="mt-6">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(handleSignUp)} className="space-y-5">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Name</FormLabel>
+                <FormControl>
+                  <Input {...field} type="text" autoComplete="name" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Email</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    placeholder="you@example.com"
+                    type="email"
+                    autoComplete="email"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Password</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                </FormControl>
+                <FormDescription>
+                  At least 8 characters, with a letter and a number.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormError message={error} />
+          <Button className="w-full" disabled={loading} type="submit">
+            {loading ? (
+              <span className="h-5 w-5">
+                <Spinner className="text-primary-foreground" />
+              </span>
+            ) : (
+              "Create account"
+            )}
+          </Button>
+        </form>
+      </Form>
     </TabsContent>
   );
 };

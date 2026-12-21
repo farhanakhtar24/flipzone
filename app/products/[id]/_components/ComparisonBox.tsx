@@ -1,8 +1,10 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { PAGE_ROUTES } from "@/routes";
 import { Checkbox } from "@/components/ui/checkbox";
 import { addProductToComparison } from "@/actions/comparison.action";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 type Props = {
   productId: string;
@@ -10,36 +12,23 @@ type Props = {
 };
 
 const ComparisonBox = ({ productId, isCompared }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
+  const [checked, setChecked] = useState(!!isCompared);
 
-  const handleCheckBox = async (e: boolean) => {
-    if (productId) {
-      const { error, message } = await addProductToComparison({
-        productId,
-        isCompared: e,
-      });
+  useEffect(() => setChecked(!!isCompared), [isCompared]);
 
-      if (error) {
-        toast({
-          title: message,
-          description: error,
-          variant: "destructive",
-        });
-      } else if (message) {
-        toast({
-          title: message,
-          variant: "success",
-        });
-      }
-    }
+  const handleCheckBox = async (next: boolean) => {
+    setChecked(next);
+    const res = await addProductToComparison({ productId, isCompared: next });
+    if (!report(res)) setChecked(!next);
   };
 
   return (
     <div className="flex items-center space-x-2">
       <Checkbox
         id="Compare"
-        checked={isCompared}
-        onCheckedChange={handleCheckBox}
+        checked={checked}
+        onCheckedChange={(value) => handleCheckBox(value === true)}
       />
       <label
         htmlFor="Compare"
@@ -47,6 +36,14 @@ const ComparisonBox = ({ productId, isCompared }: Props) => {
       >
         Compare
       </label>
+      {checked && (
+        <Link
+          href={PAGE_ROUTES.COMPARE}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          View comparison
+        </Link>
+      )}
     </div>
   );
 };

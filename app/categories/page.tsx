@@ -30,19 +30,21 @@ const CategoriesPage = async () => {
   if (!session?.user?.id) {
     return (
       <Wrapper>
-        <div className="text-muted-foreground py-20 text-center">
+        <div className="py-20 text-center text-muted-foreground">
           Please sign in to browse categories.
         </div>
       </Wrapper>
     );
   }
 
-  const { data: categories, error } = await getAllCategories();
+  const { data: categories, message } = await getAllCategories();
 
-  if (error) {
+  if (!categories) {
     return (
       <Wrapper>
-        <div className="text-destructive py-20 text-center">{error}</div>
+        <div className="py-20 text-center text-destructive dark:text-red-400">
+          {message}
+        </div>
       </Wrapper>
     );
   }
@@ -55,7 +57,7 @@ const CategoriesPage = async () => {
         <h1 className="mb-2 text-3xl font-bold tracking-tight">
           Shop by Category
         </h1>
-        <p className="text-muted-foreground mb-10">
+        <p className="mb-10 text-muted-foreground">
           Browse {categories?.length ?? 0} departments across the whole store.
         </p>
 
@@ -67,7 +69,7 @@ const CategoriesPage = async () => {
             return (
               <div key={group.slug}>
                 <div className="mb-4 flex items-center gap-3">
-                  <span className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-lg">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Icon className="h-5 w-5" />
                   </span>
                   <h2 className="text-xl font-semibold tracking-tight">
@@ -81,12 +83,12 @@ const CategoriesPage = async () => {
                       href={`${PAGE_ROUTES.PRODUCTS}?category=${encodeURIComponent(
                         leaf.slug,
                       )}`}
-                      className="group bg-card hover:ring-primary/30 flex items-center justify-between rounded-xl border p-5 transition-all hover:shadow-md hover:ring-1"
+                      className="group flex items-center justify-between rounded-xl border bg-card p-5 transition-all hover:shadow-md hover:ring-1 hover:ring-primary/30"
                     >
                       <span className="font-medium">
                         {categoryLabel(leaf.slug)}
                       </span>
-                      <ChevronRight className="text-muted-foreground h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
                     </Link>
                   ))}
                 </div>

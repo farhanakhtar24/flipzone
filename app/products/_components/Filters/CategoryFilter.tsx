@@ -2,6 +2,7 @@
 
 import { useQueryParam } from "@/hooks/use-query-params";
 import { Checkbox } from "@/components/ui/checkbox";
+import { categoryLabel } from "@/constant/CategoryGroups";
 import useFetchCategories from "@/hooks/use-fetch-categories";
 
 const CategoryFilter = () => {
@@ -30,7 +31,9 @@ const CategoryFilter = () => {
   }
 
   if (error) {
-    return <p className="text-sm text-destructive">{error}</p>;
+    return (
+      <p className="text-sm text-destructive dark:text-red-400">{error}</p>
+    );
   }
 
   return (
@@ -46,9 +49,9 @@ const CategoryFilter = () => {
           />
           <label
             htmlFor={`category-${category.id}`}
-            className="cursor-pointer text-sm capitalize leading-none"
+            className="cursor-pointer text-sm leading-none"
           >
-            {category.name}
+            {categoryLabel(category.name)}
           </label>
         </div>
       ))}

@@ -2,6 +2,7 @@ import {
   Cart,
   CartItem,
   OrderedItem,
+  OrderStatus,
   Product,
   Review,
   WishlistItem,
@@ -15,12 +16,17 @@ export interface ApiResponse<T> {
   error?: string; // Error message (if any)
 }
 
+/** Reviewer emails stay on the server. */
+export type PublicReview = Omit<Review, "reviewerEmail">;
+
 export interface IproductWithCartStatus extends Product {
   isInCart: boolean;
   isWishlisted: boolean;
   isCompared?: boolean;
+  /** Bought and paid for — unlocks reviewing. */
   isOrdered?: boolean;
-  reviews?: Review[];
+  hasReviewed?: boolean;
+  reviews?: PublicReview[];
 }
 
 // Interface for Cart Item with Product details
@@ -35,10 +41,6 @@ export interface IcartWithItems extends Cart {
 
 export interface IcartSummary {
   cart: IcartWithItems;
-  totalMRP: number;
-  totalDiscount: number;
-  finalPrice: number;
-  totalQuantity: number;
 }
 
 export interface IorderedItemWithProduct extends OrderedItem {
@@ -47,7 +49,7 @@ export interface IorderedItemWithProduct extends OrderedItem {
 
 export interface IOrderSummary {
   orderId: string;
-  status: string;
+  status: OrderStatus;
   total: number;
   placedAt: Date;
   items: IorderedItemWithProduct[];

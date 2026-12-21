@@ -10,6 +10,7 @@ import { getUserCart } from "@/actions/cart.action";
 import { updateCartItemQuantity } from "@/actions/cart.action";
 import { useCartDrawer } from "@/context/CartDrawerContext";
 import { IcartSummary } from "@/interfaces/actionInterface";
+import FreeShippingProgress from "@/components/Cart/FreeShippingProgress";
 import { getCartTotals } from "@/lib/pricing";
 import { priceFormatter } from "@/util/helper";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 /**
  * Slide-from-the-right mini cart. Opens after every Add-to-Cart and from the
@@ -29,7 +30,7 @@ import { useToast } from "@/hooks/use-toast";
  */
 const CartDrawer = () => {
   const { open, setOpen } = useCartDrawer();
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
@@ -57,10 +58,11 @@ const CartDrawer = () => {
 
   const changeQuantity = async (cartItemId: string, delta: number) => {
     setPendingItemId(cartItemId);
-    const res = await updateCartItemQuantity({ cartItemId, quantityChange: delta });
-    if (!res.success) {
-      toast({ title: res.message, variant: "destructive" });
-    }
+    const res = await updateCartItemQuantity({
+      cartItemId,
+      quantityChange: delta,
+    });
+    report(res, { silentSuccess: true });
     const fresh = await getUserCart();
     setCart(fresh.success ? (fresh.data ?? null) : null);
     setPendingItemId(null);
@@ -68,7 +70,10 @@ const CartDrawer = () => {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+      <SheetContent
+        side="right"
+        className="flex w-full flex-col gap-0 p-0 sm:max-w-md"
+      >
         <SheetHeader className="border-b px-5 py-4">
           <SheetTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
@@ -92,12 +97,18 @@ const CartDrawer = () => {
             </div>
           ) : items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <ShoppingCart className="text-muted-foreground/40 h-12 w-12" />
+              <ShoppingCart className="h-12 w-12 text-muted-foreground/40" />
               <p className="font-medium">Your cart is empty</p>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Add items and they&apos;ll show up here.
               </p>
-              <Button className="mt-2" onClick={() => { setOpen(false); router.push("/products"); }}>
+              <Button
+                className="mt-2"
+                onClick={() => {
+                  setOpen(false);
+                  router.push("/products");
+                }}
+              >
                 Browse products
               </Button>
             </div>
@@ -128,7 +139,7 @@ const CartDrawer = () => {
                     >
                       {item.product.title}
                     </Link>
-                    <p className="text-muted-foreground mt-0.5 text-sm">
+                    <p className="mt-0.5 text-sm text-muted-foreground">
                       {priceFormatter(item.product.price)}
                     </p>
                     <div className="mt-2 flex items-center gap-2">
@@ -136,8 +147,10 @@ const CartDrawer = () => {
                         <button
                           type="button"
                           aria-label="Decrease quantity"
-                          className="px-2 py-1 text-sm disabled:opacity-40"
-                          disabled={pendingItemId === item.id}
+                          className="px-3 py-1.5 text-sm disabled:opacity-40"
+                          disabled={
+                            pendingItemId === item.id || item.quantity <= 1
+                          }
                           onClick={() => changeQuantity(item.id, -1)}
                         >
                           −
@@ -148,8 +161,11 @@ const CartDrawer = () => {
                         <button
                           type="button"
                           aria-label="Increase quantity"
-                          className="px-2 py-1 text-sm disabled:opacity-40"
-                          disabled={pendingItemId === item.id}
+                          className="px-3 py-1.5 text-sm disabled:opacity-40"
+                          disabled={
+                            pendingItemId === item.id ||
+                            item.quantity >= item.product.stock
+                          }
                           onClick={() => changeQuantity(item.id, 1)}
                         >
                           +
@@ -158,11 +174,9 @@ const CartDrawer = () => {
                       <button
                         type="button"
                         aria-label="Remove item"
-                        className="text-muted-foreground hover:text-destructive ml-auto"
+                        className="ml-auto text-muted-foreground hover:text-destructive"
                         disabled={pendingItemId === item.id}
-                        onClick={() =>
-                          changeQuantity(item.id, -item.quantity)
-                        }
+                        onClick={() => changeQuantity(item.id, -item.quantity)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -177,23 +191,25 @@ const CartDrawer = () => {
         {/* Footer */}
         {items.length > 0 && (
           <div className="border-t px-5 py-4">
+            <div className="mb-4">
+              <FreeShippingProgress subtotal={totals.subtotal} />
+            </div>
             <div className="mb-1 flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Subtotal</span>
               <span className="font-semibold">{totals.formatted.subtotal}</span>
             </div>
-            <p className="text-muted-foreground mb-4 text-xs">
-              Shipping &amp; promos calculated at checkout.
+            <p className="mb-4 text-xs text-muted-foreground">
+              {totals.shipping === 0
+                ? "Shipping is free."
+                : `Plus ${totals.formatted.shipping} shipping.`}
             </p>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 className="flex-1"
-                onClick={() => {
-                  setOpen(false);
-                  router.push("/cart");
-                }}
+                onClick={() => setOpen(false)}
               >
-                View cart
+                Keep shopping
               </Button>
               <Button
                 className="flex-1"
@@ -202,7 +218,7 @@ const CartDrawer = () => {
                   router.push("/cart");
                 }}
               >
-                Checkout
+                Review &amp; checkout
               </Button>
             </div>
           </div>

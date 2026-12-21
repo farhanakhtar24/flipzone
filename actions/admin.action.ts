@@ -8,6 +8,8 @@ import {
   serverErrorResponse,
 } from "@/lib/auth-guard";
 import { OrderStatus } from "@prisma/client";
+import { ADMIN_ORDER_TRANSITIONS } from "@/constant/OrderTransitions";
+import { cancelAndRefundOrder } from "@/lib/cancel-order";
 import { revalidatePath } from "next/cache";
 
 export type AdminStats = {
@@ -113,7 +115,38 @@ export const updateOrderStatus = async (
   }
 
   try {
-    await db.order.update({ where: { id: orderId }, data: { status } });
+    const order = await db.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!order) {
+      return { statusCode: 404, success: false, message: "Order not found." };
+    }
+    if (!ADMIN_ORDER_TRANSITIONS[order.status]?.includes(status)) {
+      return {
+        statusCode: 400,
+        success: false,
+        message: `A ${order.status} order can't be moved to ${status}.`,
+      };
+    }
+
+    if (status === "CANCELLED") {
+      const result = await cancelAndRefundOrder(order);
+      if (result.success) revalidatePath("/", "layout");
+      return result;
+    }
+
+    const { count } = await db.order.updateMany({
+      where: { id: orderId, status: order.status },
+      data: { status },
+    });
+    if (count === 0) {
+      return {
+        statusCode: 409,
+        success: false,
+        message: "This order was just updated. Refresh and try again.",
+      };
+    }
     revalidatePath("/", "layout");
     return { statusCode: 200, success: true, message: `Order → ${status}.` };
   } catch (error) {

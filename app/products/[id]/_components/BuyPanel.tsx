@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React from "react";
 import {
   AddToCartButton,
   BuyNowButton,
@@ -36,19 +36,16 @@ const BuyPanel = ({ product }: Props) => {
     returnPolicy,
   } = product;
 
-  const [isBuyingNow, setIsBuyingNow] = useState(false);
-  const [isAddingToCart, setIsAddingToCart] = useState(false);
-
   const outOfStock = !stock || stock < 1;
   const lowStock = !outOfStock && stock <= 10;
   const reviewCount = reviews?.length ?? 0;
 
   return (
-    <div className="bg-card sticky top-24 flex flex-col gap-4 rounded-xl border p-5 md:p-6">
+    <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 md:p-6 lg:sticky lg:top-24">
       <div className="flex items-start justify-between gap-3">
         <div>
           {brand && (
-            <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {brand}
             </p>
           )}
@@ -62,11 +59,11 @@ const BuyPanel = ({ product }: Props) => {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="bg-primary/10 text-primary flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold">
+        <span className="flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-sm font-semibold text-primary">
           <Star className="h-3.5 w-3.5 fill-current" />
           {(rating ?? 0).toFixed(1)}
         </span>
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {reviewCount} {reviewCount === 1 ? "review" : "reviews"}
         </span>
       </div>
@@ -87,37 +84,36 @@ const BuyPanel = ({ product }: Props) => {
         ) : null}
       </div>
 
+      {discountPercentage ? (
+        <p className="-mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          You save{" "}
+          {priceFormatter(
+            originalPriceGetter(price, discountPercentage) - price,
+          )}
+        </p>
+      ) : null}
+
       <div className="text-sm">
         {outOfStock ? (
-          <span className="text-destructive font-medium">
+          <span className="font-medium text-destructive dark:text-red-400">
             {availabilityStatus || "Out of stock"}
           </span>
         ) : lowStock ? (
-          <span className="font-medium text-amber-600">
-            Only {stock} left — order soon
+          <span className="font-medium text-amber-700 dark:text-amber-400">
+            Only {stock} left
           </span>
         ) : (
-          <span className="font-medium text-emerald-600">In stock</span>
+          <span className="font-medium text-emerald-700 dark:text-emerald-400">
+            In stock
+          </span>
         )}
       </div>
 
       <div className="flex flex-col gap-2">
         {outOfStock ? null : (
           <>
-            <BuyNowButton
-              productId={id}
-              isBuyingNow={isBuyingNow}
-              setIsBuyingNow={setIsBuyingNow}
-            />
-            {isInCart ? (
-              <GoToCartButton />
-            ) : (
-              <AddToCartButton
-                productId={id}
-                isAddingToCart={isAddingToCart}
-                setIsAddingToCart={setIsAddingToCart}
-              />
-            )}
+            <BuyNowButton productId={id} isInCart={isInCart} />
+            {isInCart ? <GoToCartButton /> : <AddToCartButton productId={id} />}
           </>
         )}
       </div>
@@ -126,20 +122,30 @@ const BuyPanel = ({ product }: Props) => {
         <ComparisonBox productId={id} isCompared={!!isCompared} />
       </div>
 
-      <ul className="text-muted-foreground space-y-2 border-t pt-4 text-sm">
+      <ul className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
         <li className="flex items-center gap-2">
-          <Truck className="text-primary h-4 w-4" />
+          <Truck className="h-4 w-4 text-primary" />
           {shippingInformation || "Ships in 2-3 business days"}
         </li>
         <li className="flex items-center gap-2">
-          <ShieldCheck className="text-primary h-4 w-4" />
+          <ShieldCheck className="h-4 w-4 text-primary" />
           {warrantyInformation || "1 year warranty"}
         </li>
         <li className="flex items-center gap-2">
-          <RotateCcw className="text-primary h-4 w-4" />
+          <RotateCcw className="h-4 w-4 text-primary" />
           {returnPolicy || "30 days return policy"}
         </li>
       </ul>
+
+      {/* Phones: keep the buy action in reach while reading on */}
+      {!outOfStock && (
+        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-4 border-t bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+          <span className="text-lg font-bold">{priceFormatter(price)}</span>
+          <div className="flex-1">
+            {isInCart ? <GoToCartButton /> : <AddToCartButton productId={id} />}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

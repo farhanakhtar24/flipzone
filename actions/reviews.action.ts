@@ -7,6 +7,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/auth-guard";
 import { DeleteReviewSchema, ReviewSchema } from "@/schemas/product";
+import { PURCHASED_STATUSES } from "@/constant/OrderTransitions";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -35,19 +36,35 @@ export const addReview = async (
 
   try {
     const result = await db.$transaction(async (prisma) => {
-      const existingReview = await prisma.review.findFirst({
+      const purchase = await prisma.orderedItem.findFirst({
         where: {
-          reviewerId: session.user.id,
-          comment,
           productId,
+          order: {
+            userId: session.user.id,
+            status: { in: PURCHASED_STATUSES },
+          },
         },
+        select: { id: true },
+      });
+
+      if (!purchase) {
+        return {
+          statusCode: 403,
+          success: false,
+          message: "You can review a product once you've bought it.",
+        };
+      }
+
+      const existingReview = await prisma.review.findFirst({
+        where: { reviewerId: session.user.id, productId },
       });
 
       if (existingReview) {
         return {
           statusCode: 409,
           success: false,
-          message: "A similar review already exists.",
+          message:
+            "You've already reviewed this product. Edit your review instead.",
         };
       }
 
@@ -98,7 +115,7 @@ export const addReview = async (
       return {
         statusCode: 201,
         success: true,
-        message: "Review added successfully, and product rating updated.",
+        message: "Thanks — your review is live.",
       };
     });
 
@@ -107,9 +124,7 @@ export const addReview = async (
     return result;
   } catch (error) {
     console.error("Error adding review:", error);
-    return serverErrorResponse(
-      "Failed to add review. Please try again later.",
-    );
+    return serverErrorResponse("Failed to add review. Please try again later.");
   }
 };
 
@@ -130,7 +145,10 @@ export const editReview = async (
     };
   }
 
-  const { rating, comment, productId, reviewId } = validatedFields.data;
+  const { rating, comment, reviewId } = validatedFields.data;
+  if (!reviewId) {
+    return { statusCode: 400, success: false, message: "Invalid review data!" };
+  }
 
   try {
     const result = await db.$transaction(async (prisma) => {
@@ -146,6 +164,9 @@ export const editReview = async (
           message: "Review not found or you're not authorized to edit it.",
         };
       }
+
+      // Recalculate the product the review belongs to, not one the client names
+      const { productId } = existingReview;
 
       await prisma.review.update({
         where: { id: reviewId },
@@ -176,8 +197,7 @@ export const editReview = async (
       return {
         statusCode: 200,
         success: true,
-        message:
-          "Review updated successfully and product rating recalculated.",
+        message: "Review updated.",
       };
     });
 
@@ -208,7 +228,7 @@ export const deleteReview = async (values: {
     };
   }
 
-  const { productId, reviewId } = validatedFields.data;
+  const { reviewId } = validatedFields.data;
 
   try {
     const result = await db.$transaction(async (prisma) => {
@@ -223,6 +243,9 @@ export const deleteReview = async (values: {
           message: "Review not found or you're not authorized to delete it.",
         };
       }
+
+      // Recalculate the product the review belongs to, not one the client names
+      const { productId } = existingReview;
 
       await prisma.review.delete({
         where: { id: reviewId },
@@ -254,7 +277,7 @@ export const deleteReview = async (values: {
       return {
         statusCode: 200,
         success: true,
-        message: "Review deleted successfully, and product rating updated.",
+        message: "Review deleted.",
       };
     });
     revalidatePath("/", "layout");

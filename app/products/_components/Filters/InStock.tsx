@@ -8,16 +8,12 @@ const InStock = () => {
     key: "inStock",
     defaultValue: false,
     parser: (params) => params.get("inStock") === "true",
-    serializer: (value) => (value ? "true" : "false"),
+    serializer: (value) => (value ? "true" : null),
   });
 
   return (
     <div className="flex items-center gap-2">
-      <Switch
-        id="in-stock"
-        checked={inStock}
-        onCheckedChange={setInStock}
-      />
+      <Switch id="in-stock" checked={inStock} onCheckedChange={setInStock} />
       <label htmlFor="in-stock" className="text-sm">
         In stock only
       </label>

@@ -16,7 +16,7 @@ Next.js 14 e-commerce app (App Router, RSC, server actions). MongoDB via Prisma,
 ## Rules that will bite you if ignored
 1. **Never take identity from the client.** All server actions call `requireUser()` / `requireAdmin()` from `lib/auth-guard.ts` and use `session.user.id`. New actions must follow this (docs/adr/0002). Verify ownership inside the transaction (`findFirst({ where: { id, userId } })` / `deleteMany({ where: { id, userId } })`).
 2. **Validate every action input with zod first** (404/400 ApiResponse envelope: `{ statusCode, success, message, data?, error? }`).
-3. **Payment flow is webhook-driven** (docs/adr/0003): checkout creates a `PENDING` order; only `/api/webhooks/stripe` decrements stock / clears the cart, idempotently (act on PENDING only). Don't add "place order" write paths elsewhere.
+3. **Payment flow is webhook-driven** (docs/adr/0003): checkout creates a `PENDING` order; only `/api/webhooks/stripe` decrements stock / clears the cart, idempotently (act on PENDING only). Don't add "place order" write paths elsewhere. Orders must be created with `stripeSessionId` set: it is unique and MongoDB counts missing values as duplicates. Cancel only through `lib/cancel-order.ts`, which refunds and restocks.
 4. **OrderedItem carries snapshots** (`unitPrice`, `title`, `thumbnail`) — display orders from snapshot fields, not the live `Product`.
 5. `Product.price` is **integer dollars** (seed data), not cents. Stripe conversion: `Math.round(price * 100)`.
 6. Revalidate with `revalidatePath("/", "layout")` after mutations (established pattern).
@@ -29,7 +29,7 @@ Next.js 14 e-commerce app (App Router, RSC, server actions). MongoDB via Prisma,
 - `components/ui` — shadcn (new-york style, gray base). `components/{Navbar,Product,Address,Wrapper,...}` — feature components.
 - `hooks/use-query-params.ts` — URL search params are the client state store for filters/search.
 - `context/SessionContext.tsx` — the only app-wide context (Auth.js SessionProvider).
-- Auth split: `auth.config.ts` (edge-safe providers) + `auth.ts` (adapter, callbacks, session/JWT role+id). `next.declare.d.ts` augments Session with `id` + `role`.
+- Auth split: `auth.config.ts` (edge-safe: OAuth providers, pages, session callback; used by `middleware.ts`) + `auth.ts` (Prisma adapter, Credentials, JWT role). Never import `auth.ts` or Prisma from middleware. User lookups live in `lib/users.ts`, not in a `"use server"` file, where every export is a public endpoint. `next.declare.d.ts` augments Session with `id` + `role`.
 
 ## Testing conventions
 - Unit tests next to source (`*.test.ts`) — schemas, helpers, and server actions with `vi.mock("@/db")` + `vi.mock("@/auth")`.

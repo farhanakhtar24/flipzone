@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 const STEPS = ["Placed", "Paid", "Shipped", "Delivered"] as const;
 
 const STATUS_INDEX: Record<string, number> = {
-  PENDING: 0,
   PLACED: 0,
   PAID: 1,
   SHIPPED: 2,
@@ -19,8 +18,16 @@ type Props = {
 const OrderStepper = ({ status }: Props) => {
   if (status === "CANCELLED") {
     return (
-      <span className="bg-destructive/10 text-destructive inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold">
+      <span className="inline-flex items-center rounded-full bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive dark:text-red-400">
         Cancelled
+      </span>
+    );
+  }
+
+  if (status === "PENDING") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+        Awaiting payment
       </span>
     );
   }
@@ -41,7 +48,7 @@ const OrderStepper = ({ status }: Props) => {
                   reached
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-background text-muted-foreground",
-                  active && "ring-primary/30 ring-4",
+                  active && "ring-4 ring-primary/30",
                 )}
               >
                 {reached ? <Check className="h-3.5 w-3.5" /> : i + 1}

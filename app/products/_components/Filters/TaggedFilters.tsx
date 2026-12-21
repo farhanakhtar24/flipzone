@@ -3,6 +3,9 @@
 import { useSearchParams, usePathname } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { X } from "lucide-react";
+import { categoryLabel } from "@/constant/CategoryGroups";
+import { DEFAULT_SORT, SORT_OPTIONS } from "@/constant/SortOptions";
+import { parsePriceRange } from "@/lib/product-filters";
 import { Button } from "@/components/ui/button";
 
 const FILTER_LABELS: Record<string, string> = {
@@ -24,7 +27,7 @@ const TaggedFilters = () => {
   const activeFilters: { key: string; label: string; value: string }[] = [];
 
   searchParams.forEach((value, key) => {
-    if (key === "sortBy" && value === "rating:desc") return;
+    if (key === "sortBy" && value === DEFAULT_SORT) return;
     const label = FILTER_LABELS[key];
     if (label) {
       activeFilters.push({ key, label, value });
@@ -36,6 +39,7 @@ const TaggedFilters = () => {
   const removeFilter = (key: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete(key);
+    params.delete("page");
     const search = params.toString();
     router.push(`${pathname}${search ? `?${search}` : ""}`);
   };
@@ -50,6 +54,7 @@ const TaggedFilters = () => {
         <button
           key={key}
           type="button"
+          aria-label={`Remove filter ${label}`}
           onClick={() => removeFilter(key)}
           className="inline-flex items-center gap-1 rounded-full border bg-muted px-3 py-1 text-xs font-medium transition-colors hover:bg-muted/80"
         >
@@ -72,19 +77,23 @@ const TaggedFilters = () => {
 
 function formatFilterValue(key: string, value: string): string {
   if (key === "category" || key === "brand") {
-    return value.length > 20 ? `${value.substring(0, 20)}...` : value;
+    const names = value.split(",").filter(Boolean);
+    const label = key === "category" ? categoryLabel(names[0] ?? "") : names[0];
+    return names.length > 1 ? `${label} +${names.length - 1}` : label;
+  }
+  if (key === "priceRange") {
+    const range = parsePriceRange(value);
+    if (!range) return "Any";
+    if (range[1] >= 1_000_000) return `$${range[0]} & up`;
+    return range[0] === 0
+      ? `Under $${range[1]}`
+      : `$${range[0]} – $${range[1]}`;
   }
   if (key === "inStock") return value === "true" ? "Yes" : "No";
   if (key === "rating") return `${value}★+`;
   if (key === "discountPercentage") return `${value}%+`;
   if (key === "sortBy") {
-    const labels: Record<string, string> = {
-      "rating:desc": "Rating ↓",
-      "rating:asc": "Rating ↑",
-      "price:desc": "Price ↓",
-      "price:asc": "Price ↑",
-    };
-    return labels[value] ?? value;
+    return SORT_OPTIONS.find((o) => o.value === value)?.label ?? value;
   }
   return value.length > 20 ? `${value.substring(0, 20)}...` : value;
 }

@@ -1,7 +1,7 @@
 import { getUserAddresses } from "@/actions/address.action";
 import { getUserOrders } from "@/actions/order.action";
 import { getWishlistByUserId } from "@/actions/wishlist.action";
-import { getUserById } from "@/actions/user.action";
+import { getUserById } from "@/lib/users";
 import { auth } from "@/auth";
 import React from "react";
 import ProfileSettings from "./_components/ProfileSettings";
@@ -49,10 +49,10 @@ const page = async () => {
   return (
     <div className="flex flex-col gap-8">
       {/* Account header */}
-      <div className="bg-card flex flex-wrap items-center gap-5 rounded-xl border p-6">
+      <div className="flex flex-wrap items-center gap-5 rounded-xl border bg-card p-6">
         <Avatar className="h-16 w-16">
           <AvatarImage src={user.image ?? undefined} />
-          <AvatarFallback className="bg-primary/10 text-primary text-xl font-bold">
+          <AvatarFallback className="bg-primary/10 text-xl font-bold text-primary">
             {initials}
           </AvatarFallback>
         </Avatar>
@@ -60,7 +60,7 @@ const page = async () => {
           <h1 className="truncate text-xl font-bold tracking-tight">
             {user.name ?? "My account"}
           </h1>
-          <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="h-3.5 w-3.5" />
             Member since {timeFormatter(user.createdAt).split(" at ")[0]}
           </p>
@@ -69,21 +69,21 @@ const page = async () => {
           {stats.map(({ icon: Icon, label, value }) => (
             <div key={label} className="text-center">
               <div className="flex items-center justify-center gap-1.5">
-                <Icon className="text-primary h-4 w-4" />
+                <Icon className="h-4 w-4 text-primary" />
                 <span className="text-2xl font-bold">{value}</span>
               </div>
-              <p className="text-muted-foreground text-xs">{label}</p>
+              <p className="text-xs text-muted-foreground">{label}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="bg-card rounded-xl border p-6">
+      <div className="rounded-xl border bg-card p-6">
         <h2 className="mb-6 text-lg font-semibold">Profile details</h2>
         <ProfileSettings user={user} />
       </div>
 
-      <div className="bg-card rounded-xl border p-6">
+      <div className="rounded-xl border bg-card p-6">
         <AddressBook addresses={addresses} />
       </div>
     </div>

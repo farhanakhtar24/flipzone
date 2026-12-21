@@ -7,8 +7,10 @@ import {
   serverErrorResponse,
   unauthorizedResponse,
 } from "@/lib/auth-guard";
+import { getCartTotals } from "@/lib/pricing";
 import { getStripe, toStripeAmount } from "@/lib/stripe";
 import { AddressIdSchema } from "@/schemas/address";
+import { randomBytes } from "crypto";
 
 export type CheckoutResult = { checkoutUrl: string };
 
@@ -74,18 +76,66 @@ export const createCheckoutSession = async (
       }
     }
 
-    const total = cart.items.reduce(
-      (sum, item) => sum + item.product.price * item.quantity,
-      0,
-    );
+    // Same rules the cart page and drawer display, so the customer is charged
+    // exactly what they were shown.
+    const { shipping, total } = getCartTotals(cart.items);
 
-    // Snapshot the cart into a PENDING order. Stripe session id is filled in
-    // right after session creation and ties the two together idempotently.
-    const order = await db.order.create({
+    // The order is written with its Stripe session id already set: that column
+    // is unique and MongoDB treats a missing value as a duplicate, so an order
+    // saved without one would block everybody else's checkout. Both sides need
+    // each other's id, hence generating the order's ObjectId here.
+    const orderId = randomBytes(12).toString("hex");
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+    const checkoutSession = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: session.user.email ?? undefined,
+      client_reference_id: orderId,
+      metadata: { orderId, userId },
+      payment_intent_data: { metadata: { orderId } },
+      line_items: cart.items.map((item) => ({
+        quantity: item.quantity,
+        price_data: {
+          currency: "usd",
+          unit_amount: toStripeAmount(item.product.price),
+          product_data: {
+            name: item.product.title,
+            images: item.product.thumbnail ? [item.product.thumbnail] : [],
+          },
+        },
+      })),
+      success_url: `${appUrl}/checkout/success?orderId=${orderId}`,
+      cancel_url: `${appUrl}/cart`,
+      shipping_options: [
+        {
+          shipping_rate_data: {
+            type: "fixed_amount",
+            fixed_amount: { amount: toStripeAmount(shipping), currency: "usd" },
+            display_name:
+              shipping === 0 ? "Free shipping" : "Standard shipping",
+          },
+        },
+      ],
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 30, // 30 min minimum
+    });
+
+    if (!checkoutSession.url) {
+      return {
+        statusCode: 500,
+        success: false,
+        message: "Failed to create a payment session.",
+      };
+    }
+
+    // The payment link is only handed out once the order exists, so a failure
+    // here leaves an unreachable session that expires by itself.
+    await db.order.create({
       data: {
+        id: orderId,
         userId,
         total,
         status: "PENDING",
+        stripeSessionId: checkoutSession.id,
         shippingName: address.fullName,
         shippingLine1: address.line1,
         shippingLine2: address.line2,
@@ -105,43 +155,6 @@ export const createCheckoutSession = async (
         },
       },
     });
-
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-
-    const checkoutSession = await stripe.checkout.sessions.create({
-      mode: "payment",
-      customer_email: session.user.email ?? undefined,
-      client_reference_id: order.id,
-      metadata: { orderId: order.id, userId },
-      payment_intent_data: { metadata: { orderId: order.id } },
-      line_items: cart.items.map((item) => ({
-        quantity: item.quantity,
-        price_data: {
-          currency: "usd",
-          unit_amount: toStripeAmount(item.product.price),
-          product_data: {
-            name: item.product.title,
-            images: item.product.thumbnail ? [item.product.thumbnail] : [],
-          },
-        },
-      })),
-      success_url: `${appUrl}/checkout/success?orderId=${order.id}`,
-      cancel_url: `${appUrl}/cart`,
-      expires_at: Math.floor(Date.now() / 1000) + 60 * 30, // 30 min minimum
-    });
-
-    await db.order.update({
-      where: { id: order.id },
-      data: { stripeSessionId: checkoutSession.id },
-    });
-
-    if (!checkoutSession.url) {
-      return {
-        statusCode: 500,
-        success: false,
-        message: "Failed to create a payment session.",
-      };
-    }
 
     return {
       statusCode: 200,

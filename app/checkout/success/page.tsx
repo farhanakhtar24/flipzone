@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { priceFormatter } from "@/util/helper";
+import { PURCHASED_STATUSES } from "@/constant/OrderTransitions";
+import OrderStatusRefresher from "./OrderStatusRefresher";
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Clock, XCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -30,28 +32,50 @@ const CheckoutSuccessPage = async ({ searchParams }: Props) => {
   }
 
   const { data: order } = await getOrderById(orderId);
+  // This URL can be opened by hand, so go by the order rather than the address
+  const paid = !!order && PURCHASED_STATUSES.includes(order.status);
+  const cancelled = order?.status === "CANCELLED";
+  const waiting = !!order && !paid && !cancelled;
+  const shipping = order
+    ? order.total -
+      order.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0)
+    : 0;
 
   return (
-    <Wrapper>
+    <Wrapper className="py-10">
+      {waiting && <OrderStatusRefresher />}
       <Card className="mx-auto max-w-lg">
         <CardHeader className="items-center text-center">
-          <CheckCircle2 className="h-12 w-12 text-green-600" />
-          <CardTitle className="text-2xl">Payment successful</CardTitle>
+          {paid ? (
+            <CheckCircle2 className="h-12 w-12 text-emerald-600" />
+          ) : waiting ? (
+            <Clock className="h-12 w-12 text-amber-500" />
+          ) : (
+            <XCircle className="h-12 w-12 text-muted-foreground" />
+          )}
+          <CardTitle className="text-2xl">
+            {paid
+              ? "Thank you! Your order is in"
+              : waiting
+                ? "Confirming your payment"
+                : cancelled
+                  ? "This order was cancelled"
+                  : "Order not found"}
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {order ? (
             <>
               <p className="text-center text-muted-foreground">
-                Order <span className="font-medium">#{order.orderId.slice(-8)}</span>{" "}
-                is confirmed. A receipt was sent to your email.
+                Order{" "}
+                <span className="font-medium">#{order.orderId.slice(-8)}</span>
+                {waiting &&
+                  " will update here as soon as your payment is confirmed."}
               </p>
               <Separator />
               <div className="flex flex-col gap-2">
                 {order.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex justify-between text-sm"
-                  >
+                  <div key={item.id} className="flex justify-between text-sm">
                     <span className="line-clamp-1 pr-4">
                       {item.title} × {item.quantity}
                     </span>
@@ -60,17 +84,22 @@ const CheckoutSuccessPage = async ({ searchParams }: Props) => {
                     </span>
                   </div>
                 ))}
+                {shipping > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span>Shipping</span>
+                    <span>{priceFormatter(shipping)}</span>
+                  </div>
+                )}
               </div>
               <Separator />
               <div className="flex justify-between font-semibold">
-                <span>Total paid</span>
+                <span>{paid ? "Total paid" : "Total"}</span>
                 <span>{priceFormatter(order.total)}</span>
               </div>
             </>
           ) : (
             <p className="text-center text-muted-foreground">
-              Your payment is being processed. It may take a moment to appear in
-              your order history.
+              Check your order history for the latest status.
             </p>
           )}
           <div className="mt-2 flex justify-center gap-3">

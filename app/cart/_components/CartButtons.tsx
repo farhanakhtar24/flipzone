@@ -2,98 +2,67 @@
 import { createCheckoutSession } from "@/actions/checkout.action";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/spinner";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
+import { Lock, Minus, Plus } from "lucide-react";
 import { useState } from "react";
-import { AiFillThunderbolt } from "react-icons/ai";
-import { FiMinus } from "react-icons/fi";
-import { GoPlus } from "react-icons/go";
-
-type RemoveItemButtonProps = {
-  quantity: number;
-  handleQuantityUpdate: (quantity: number) => Promise<void>;
-};
 
 type QuantitySelectorInputsProps = {
   stock: number;
   quantity: number;
+  disabled: boolean;
   handleQuantityUpdate: (quantity: number) => void;
 };
 
 type CheckoutButtonProps = {
   addressId?: string;
+  total: string;
+  blockedReason?: string;
 };
 
-const CheckoutButton = ({ addressId }: CheckoutButtonProps) => {
-  const { toast } = useToast();
+const CheckoutButton = ({
+  addressId,
+  total,
+  blockedReason,
+}: CheckoutButtonProps) => {
+  const report = useActionFeedback();
   const [loading, setLoading] = useState(false);
+  const hint =
+    blockedReason ??
+    (addressId ? undefined : "Add a delivery address to continue.");
 
   const handleCheckout = async () => {
-    if (!addressId) {
-      toast({
-        title: "Choose a delivery address first.",
-        variant: "destructive",
-      });
-      return;
-    }
-
+    if (!addressId) return;
     setLoading(true);
-    const { message, error, data } = await createCheckoutSession({
-      addressId,
-    });
-
-    if (error || !data?.checkoutUrl) {
-      toast({ title: message, description: error, variant: "destructive" });
-      setLoading(false);
-      return;
+    const res = await createCheckoutSession({ addressId });
+    if (report(res, { silentSuccess: true }) && res.data) {
+      window.location.href = res.data.checkoutUrl;
+      return; // keep the spinner until Stripe's page takes over
     }
-
-    window.location.href = data.checkoutUrl;
+    setLoading(false);
   };
 
   return (
-    <Button
-      disabled={loading}
-      onClick={handleCheckout}
-      className="flex h-12 w-full items-center justify-center text-lg"
-    >
-      {loading ? (
-        <div className="h-5 w-5">
-          <Spinner className="text-primary-foreground" />
-        </div>
-      ) : (
-        <>
-          <AiFillThunderbolt className="mr-1 h-6 w-6" />
-          Checkout
-        </>
-      )}
-    </Button>
-  );
-};
-
-const RemoveItemButton = ({
-  handleQuantityUpdate,
-  quantity,
-}: RemoveItemButtonProps) => {
-  const [loading, setLoading] = useState(false);
-
-  return (
-    <Button
-      className="flex min-w-28 items-center justify-center bg-red-700 hover:bg-red-500"
-      onClick={async () => {
-        setLoading(true);
-        await handleQuantityUpdate(-quantity);
-        setLoading(false);
-      }}
-      disabled={loading}
-    >
-      {loading ? (
-        <div className="h-5 w-5">
-          <Spinner className="text-white" />
-        </div>
-      ) : (
-        <>Remove</>
-      )}
-    </Button>
+    <div className="space-y-2">
+      <Button
+        disabled={loading || !!hint}
+        onClick={handleCheckout}
+        className="h-12 w-full text-base"
+      >
+        {loading ? (
+          <span className="h-5 w-5">
+            <Spinner className="text-primary-foreground" />
+          </span>
+        ) : (
+          <>
+            <Lock className="mr-2 h-4 w-4" />
+            Pay {total}
+          </>
+        )}
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        {hint ?? "You'll pay securely on Stripe."}
+      </p>
+    </div>
   );
 };
 
@@ -101,33 +70,36 @@ const QuantitySelectorInputs = ({
   quantity,
   handleQuantityUpdate,
   stock,
-}: QuantitySelectorInputsProps) => {
-  return (
-    <div className="flex w-[20%] items-center justify-start gap-2 xl:w-[15%] xl:justify-center">
-      <button
-        aria-label="Decrease quantity"
-        className="flex aspect-square h-7 w-7 cursor-pointer items-center justify-center rounded-full border hover:bg-muted"
-        onClick={() => handleQuantityUpdate(-1)}
-      >
-        <FiMinus />
-      </button>
-      <input
-        type="number"
-        value={quantity}
-        aria-label="Quantity"
-        className="w-12 rounded border bg-background text-center"
-        readOnly
-      />
-      <button
-        aria-label="Increase quantity"
-        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-        onClick={() => handleQuantityUpdate(1)}
-        disabled={stock === quantity}
-      >
-        <GoPlus />
-      </button>
-    </div>
-  );
-};
+  disabled,
+}: QuantitySelectorInputsProps) => (
+  <div className="flex items-center rounded-lg border">
+    <button
+      type="button"
+      aria-label="Decrease quantity"
+      className="flex h-9 w-9 items-center justify-center rounded-l-lg hover:bg-muted disabled:opacity-40"
+      // Removing is the trash button's job, so "−" never deletes by surprise
+      disabled={disabled || quantity <= 1}
+      onClick={() => handleQuantityUpdate(-1)}
+    >
+      <Minus className="h-4 w-4" />
+    </button>
+    <span
+      aria-live="polite"
+      className="min-w-8 text-center text-sm font-medium"
+    >
+      <span className="sr-only">Quantity </span>
+      {quantity}
+    </span>
+    <button
+      type="button"
+      aria-label="Increase quantity"
+      className="flex h-9 w-9 items-center justify-center rounded-r-lg hover:bg-muted disabled:opacity-40"
+      disabled={disabled || quantity >= stock}
+      onClick={() => handleQuantityUpdate(1)}
+    >
+      <Plus className="h-4 w-4" />
+    </button>
+  </div>
+);
 
-export { CheckoutButton, RemoveItemButton, QuantitySelectorInputs };
+export { CheckoutButton, QuantitySelectorInputs };

@@ -2,20 +2,9 @@ import React from "react";
 import SignInTab from "./SignInTab";
 import SignUpTab from "./SignUpTab";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  BadgePercent,
-  RotateCcw,
-  ShieldCheck,
-  ShoppingBag,
-  Truck,
-} from "lucide-react";
+import FormError from "@/components/ui/form-error";
+import SocialSignIn from "./SocialSignIn";
+import { BadgePercent, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 
 const PERKS = [
   { icon: Truck, label: "Free shipping over $50" },
@@ -24,11 +13,13 @@ const PERKS = [
   { icon: BadgePercent, label: "New deals every week" },
 ];
 
-const AuthTabs = () => {
+type Props = { callbackUrl: string; errorMessage: string };
+
+const AuthTabs = ({ callbackUrl, errorMessage }: Props) => {
   return (
     <div className="grid min-h-[calc(100vh-4rem-1px)] w-full grid-cols-1 lg:grid-cols-2">
       {/* Brand panel */}
-      <div className="from-indigo-600 via-indigo-500 to-violet-600 relative hidden flex-col justify-between bg-gradient-to-br p-12 text-white lg:flex">
+      <div className="relative hidden flex-col justify-between bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-600 p-12 text-white lg:flex">
         <p className="text-2xl font-bold tracking-tight">
           Flip<span className="text-white/70">zone</span>
         </p>
@@ -39,8 +30,8 @@ const AuthTabs = () => {
             one marketplace.
           </h1>
           <p className="mt-4 max-w-md text-white/85">
-            Shop 500+ products across electronics, fashion, home and more —
-            with honest prices and reviews you can trust.
+            Shop 500+ products across electronics, fashion, home and more — with
+            honest prices and reviews you can trust.
           </p>
           <ul className="mt-10 space-y-4">
             {PERKS.map(({ icon: Icon, label }) => (
@@ -67,42 +58,32 @@ const AuthTabs = () => {
             </p>
           </div>
 
+          <h2 className="text-2xl font-bold tracking-tight">Welcome</h2>
+          <p className="mb-6 mt-1 text-sm text-muted-foreground">
+            Sign in or create an account to browse and shop.
+          </p>
+          {errorMessage && (
+            <div className="mb-4">
+              <FormError message={errorMessage} />
+            </div>
+          )}
+
           <Tabs defaultValue="sign-in" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="sign-in">Sign In</TabsTrigger>
-              <TabsTrigger value="sign-up">Sign Up</TabsTrigger>
+              <TabsTrigger value="sign-in">Sign in</TabsTrigger>
+              <TabsTrigger value="sign-up">Sign up</TabsTrigger>
             </TabsList>
 
-            <Card className="mt-4">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ShoppingBag className="text-primary h-5 w-5" />
-                  Welcome
-                </CardTitle>
-                <CardDescription>
-                  Sign in to your account or create a new one.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SignInTab />
-                <SignUpTab />
-              </CardContent>
-            </Card>
+            <SignInTab callbackUrl={callbackUrl} />
+            <SignUpTab callbackUrl={callbackUrl} />
           </Tabs>
 
-          {/* Demo credentials for portfolio visitors */}
-          <div className="bg-accent text-accent-foreground mt-6 rounded-xl border p-4 text-sm">
-            <p className="font-semibold">Try the demo account</p>
-            <p className="mt-1">
-              <code className="bg-background rounded px-1.5 py-0.5">
-                demo@flipzone.dev
-              </code>{" "}
-              /{" "}
-              <code className="bg-background rounded px-1.5 py-0.5">
-                DemoPass123
-              </code>
-            </p>
+          <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            or continue with
+            <span className="h-px flex-1 bg-border" />
           </div>
+          <SocialSignIn callbackUrl={callbackUrl} />
         </div>
       </div>
     </div>

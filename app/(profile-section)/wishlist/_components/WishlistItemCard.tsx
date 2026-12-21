@@ -2,132 +2,93 @@
 import { moveToCart } from "@/actions/cart.action";
 import { removeWishlistItem } from "@/actions/wishlist.action";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
-import Spinner from "@/components/ui/spinner";
+import { Card } from "@/components/ui/card";
 import { useCartDrawer } from "@/context/CartDrawerContext";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { IWishlistItemWithProduct } from "@/interfaces/actionInterface";
 import { originalPriceGetter, priceFormatter } from "@/util/helper";
-import { ShoppingCart } from "lucide-react";
+import { X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import React, { useState } from "react";
-import { MdDeleteOutline } from "react-icons/md";
 
 type WishlistItemCardProps = {
   item: IWishlistItemWithProduct;
 };
 
 const WishlistItemCard = ({ item }: WishlistItemCardProps) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const { setOpen } = useCartDrawer();
+  const [pending, setPending] = useState(false);
 
-  const { thumbnail, title, price, discountPercentage } = item.product;
-  const formattedPrice = priceFormatter(price);
-
-  const originalPrice = originalPriceGetter(price, discountPercentage || 0);
-
-  const [loading, setLoading] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const { id, thumbnail, title, price, stock } = item.product;
+  const discount = item.product.discountPercentage ?? 0;
+  const outOfStock = stock < 1;
 
   const handleDelete = async () => {
-    setLoading(true);
-
-    const { message, error } = await removeWishlistItem({
-      productId: item.product.id,
-    });
-
-    setLoading(false);
-
-    if (error) {
-      toast({
-        title: message,
-        description: error,
-        variant: "destructive",
-      });
-    } else if (message) {
-      toast({
-        title: message,
-        variant: "success",
-      });
-    }
+    setPending(true);
+    report(await removeWishlistItem({ productId: id }));
+    setPending(false);
   };
 
   const handleMoveToCart = async () => {
-    setMoving(true);
-    const { message, error } = await moveToCart({ productId: item.product.id });
-    setMoving(false);
-
-    if (error) {
-      toast({
-        title: message,
-        description: error,
-        variant: "destructive",
-      });
-      return;
+    setPending(true);
+    if (report(await moveToCart({ productId: id }), { silentSuccess: true })) {
+      setOpen(true);
     }
-    if (message) {
-      toast({ title: message, variant: "success" });
-    }
-    setOpen(true);
+    setPending(false);
   };
 
   return (
-    <Card className="flex h-full w-full flex-col gap-5 p-5">
-      <Image
-        src={thumbnail}
-        alt={title}
-        width={999}
-        height={999}
-        className="w-full object-cover"
-      />
-      <div className="flex h-full flex-col space-y-2">
-        <p className="flex flex-grow flex-col gap-1 text-base font-semibold">
-          {title}
-        </p>
-        <div className="flex items-baseline gap-3">
-          <CardTitle className="text-xl font-bold">{formattedPrice}</CardTitle>
-          <p className="text-sm text-muted-foreground line-through">
-            {originalPrice}
-          </p>
-          {discountPercentage && (
-            <p className="text-xs font-semibold text-green-700">
-              {discountPercentage}% off
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="flex w-full items-center justify-center gap-2">
-        <Button
-          variant="default"
-          className="flex-1"
-          onClick={handleMoveToCart}
-          disabled={moving || loading}
+    <Card className="relative flex h-full w-full flex-col overflow-hidden">
+      <Link
+        href={`/products/${id}`}
+        className="relative block aspect-[4/5] w-full bg-secondary"
+      >
+        <Image
+          src={thumbnail}
+          alt={title}
+          fill
+          sizes="(max-width: 1024px) 50vw, 20vw"
+          className="object-cover"
+        />
+      </Link>
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={handleDelete}
+        disabled={pending}
+        aria-label={`Remove ${title} from wishlist`}
+        className="absolute right-2 top-2 h-8 w-8 rounded-full"
+      >
+        <X className="h-4 w-4" />
+      </Button>
+      <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        <Link
+          href={`/products/${id}`}
+          className="line-clamp-2 text-sm font-semibold hover:text-primary"
         >
-          {moving ? (
-            <div className="h-4 w-4">
-              <Spinner className="text-white" />
-            </div>
-          ) : (
+          {title}
+        </Link>
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2">
+          <span className="text-lg font-bold">{priceFormatter(price)}</span>
+          {discount > 0 && (
             <>
-              <ShoppingCart className="mr-1 h-4 w-4" />
-              Move to cart
+              <span className="text-xs text-muted-foreground line-through">
+                {priceFormatter(originalPriceGetter(price, discount))}
+              </span>
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {Math.round(discount)}% off
+              </span>
             </>
           )}
-        </Button>
+        </div>
         <Button
-          variant="destructive"
-          size="icon"
-          onClick={handleDelete}
-          disabled={moving || loading}
-          aria-label="Remove from wishlist"
+          className="w-full px-2"
+          onClick={handleMoveToCart}
+          disabled={pending || outOfStock}
         >
-          {loading ? (
-            <div className="h-5 w-5">
-              <Spinner className="text-white" />
-            </div>
-          ) : (
-            <MdDeleteOutline className="h-5 w-5" />
-          )}
+          {outOfStock ? "Out of stock" : "Move to cart"}
         </Button>
       </div>
     </Card>

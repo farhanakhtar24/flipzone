@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/form";
 import { ReviewSchema } from "@/schemas/product";
 import FormError from "@/components/ui/form-error";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { addReview, editReview } from "@/actions/reviews.action";
 import Spinner from "@/components/ui/spinner";
 
@@ -40,7 +40,7 @@ const CustomRateReviewBox = ({
   const [hoverRating, setHoverRating] = useState(0);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(false);
-  const { toast } = useToast();
+  const report = useActionFeedback();
 
   const form = useForm<z.infer<typeof ReviewSchema>>({
     resolver: zodResolver(ReviewSchema),
@@ -54,55 +54,23 @@ const CustomRateReviewBox = ({
 
   const handleSubmit = async (values: z.infer<typeof ReviewSchema>) => {
     setLoading(true);
-
-    if (!isEditing) {
-      const { message, error } = await addReview(values);
-
-      if (error) {
-        setError(message);
-
-        toast({
-          title: message,
-          description: error,
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: message,
-          variant: "success",
-        });
-      }
-    } else {
-      if (values.reviewId && setIsEditing) {
-        const { message, error } = await editReview(values);
-
-        if (error) {
-          setError(message);
-
-          toast({
-            title: message,
-            description: error,
-            variant: "destructive",
-          });
-        } else {
-          toast({
-            title: message,
-            variant: "success",
-          });
-
-          setIsEditing(false);
-        }
-      }
-    }
-
+    setError("");
+    const res = isEditing ? await editReview(values) : await addReview(values);
     setLoading(false);
 
-    form.reset();
+    if (!report(res)) {
+      setError(res.message); // the draft stays put so it can be retried
+      return;
+    }
+    if (isEditing) setIsEditing?.(false);
+    else form.reset();
   };
 
   return (
     <div className="flex flex-col gap-3 p-5">
-      <span className="text-lg font-medium">Review this product</span>
+      <span className="text-lg font-medium">
+        {isEditing ? "Edit your review" : "You bought this. How was it?"}
+      </span>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
           <FormField
@@ -113,7 +81,8 @@ const CustomRateReviewBox = ({
                 <FormControl>
                   <Textarea
                     {...field}
-                    placeholder="Review"
+                    placeholder="What did you like or dislike?"
+                    aria-label="Your review"
                     className="w-full"
                     rows={5}
                   />
@@ -156,14 +125,13 @@ const CustomRateReviewBox = ({
                 <div className="flex items-center gap-3">
                   {isEditing && (
                     <Button
-                      size={"lg"}
-                      style={{
-                        margin: "0",
-                      }}
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      style={{ margin: "0" }}
                       onClick={() => {
                         if (setIsEditing) setIsEditing(false);
                       }}
-                      className="bg-red-500 hover:bg-red-600"
                     >
                       Cancel
                     </Button>
@@ -174,7 +142,7 @@ const CustomRateReviewBox = ({
                       margin: "0",
                     }}
                     type="submit"
-                    disabled={!form.formState.isValid}
+                    disabled={loading || !form.formState.isValid}
                   >
                     {loading ? (
                       <div className="h-5 w-5">

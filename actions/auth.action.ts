@@ -1,19 +1,23 @@
 "use server";
 
-import { signIn, signOut } from "@/auth";
+import { RATE_LIMITED_CODE, signIn, signOut } from "@/auth";
 import { db } from "@/db";
 import { rateLimit } from "@/lib/rate-limit";
-import { AuthError } from "next-auth";
-import { getUserByEmail } from "./user.action";
+import { safeCallbackUrl } from "@/lib/callback-url";
+import { getUserWithPasswordByEmail } from "@/lib/users";
+import { AuthError, CredentialsSignin } from "next-auth";
 import * as z from "zod";
 import { LoginSchema, SignUpSchema } from "@/schemas/auth";
 import { PAGE_ROUTES } from "@/routes";
 import { saltAndHashPassword } from "@/util/helper";
 
-export const login = async (provider: string) => {
+export const login = async (
+  provider: "google" | "github",
+  callbackUrl?: string,
+) => {
   // signIn throws a NEXT_REDIRECT on success — no code after this runs.
   await signIn(provider, {
-    redirectTo: "/",
+    redirectTo: safeCallbackUrl(callbackUrl),
   });
 };
 
@@ -23,7 +27,10 @@ export const logout = async () => {
   });
 };
 
-export const loginWithCreds = async (values: z.infer<typeof LoginSchema>) => {
+export const loginWithCreds = async (
+  values: z.infer<typeof LoginSchema>,
+  callbackUrl?: string,
+) => {
   const validatedFields = LoginSchema.safeParse(values);
 
   if (!validatedFields.success) {
@@ -32,23 +39,19 @@ export const loginWithCreds = async (values: z.infer<typeof LoginSchema>) => {
 
   const { email, password } = validatedFields.data;
 
-  const { success } = await rateLimit({
-    key: `login:${email.toLowerCase()}`,
-    limit: 5,
-    windowMs: 60_000,
-  });
-
-  if (!success) {
-    return { error: "Too many attempts. Please try again in a minute." };
-  }
-
   try {
     await signIn("credentials", {
       email,
       password,
-      redirectTo: "/",
+      redirectTo: safeCallbackUrl(callbackUrl),
     });
   } catch (error: unknown | AuthError) {
+    if (
+      error instanceof CredentialsSignin &&
+      error.code === RATE_LIMITED_CODE
+    ) {
+      return { error: "Too many attempts. Please try again in a minute." };
+    }
     if (error instanceof AuthError) {
       // Unified failure message to prevent user enumeration
       return { error: "Invalid credentials!" };
@@ -58,7 +61,10 @@ export const loginWithCreds = async (values: z.infer<typeof LoginSchema>) => {
   }
 };
 
-export const signUp = async (values: z.infer<typeof SignUpSchema>) => {
+export const signUp = async (
+  values: z.infer<typeof SignUpSchema>,
+  callbackUrl?: string,
+) => {
   const validatedFields = SignUpSchema.safeParse(values);
 
   if (!validatedFields.success) {
@@ -79,7 +85,7 @@ export const signUp = async (values: z.infer<typeof SignUpSchema>) => {
   }
 
   try {
-    const existingUser = await getUserByEmail(normalizedEmail);
+    const existingUser = await getUserWithPasswordByEmail(normalizedEmail);
 
     if (existingUser) {
       return { error: "Unable to create account with these details." };
@@ -95,13 +101,15 @@ export const signUp = async (values: z.infer<typeof SignUpSchema>) => {
       },
     });
 
-    await loginWithCreds({
-      email: normalizedEmail,
-      password,
-    });
+    return await loginWithCreds(
+      { email: normalizedEmail, password },
+      callbackUrl,
+    );
   } catch (error: unknown | AuthError) {
     if (error instanceof AuthError) {
-      return { error: "Something went wrong during sign up. Please try again." };
+      return {
+        error: "Something went wrong during sign up. Please try again.",
+      };
     }
 
     throw error;

@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Accordion } from "@/components/ui/accordion";
 import FilterAccordionItem from "./FilterAccordionItem";
-import PriceSlider from "./PriceSlider";
+import PriceFilter from "./PriceFilter";
 import InStock from "./InStock";
 import BrandFilter from "./BrandFilter";
 import CategoryFilter from "./CategoryFilter";
@@ -24,7 +24,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
  * mobile Sheet drawer (parent renders it twice under different shells).
  */
 export const FilterControls = () => (
-  <Accordion type="multiple" className="w-full divide-y">
+  <Accordion
+    type="multiple"
+    defaultValue={["Category", "Price"]}
+    className="w-full divide-y"
+  >
     <FilterAccordionItem title="Category">
       <CategoryFilter />
     </FilterAccordionItem>
@@ -32,7 +36,7 @@ export const FilterControls = () => (
       <BrandFilter />
     </FilterAccordionItem>
     <FilterAccordionItem title="Price">
-      <PriceSlider />
+      <PriceFilter />
     </FilterAccordionItem>
     <FilterAccordionItem title="Rating">
       <RatingFilter />
@@ -52,7 +56,7 @@ const FilterSection = () => {
       {/* Desktop sticky sidebar */}
       <aside className="hidden w-64 shrink-0 md:block">
         <div className="sticky top-24">
-          <div className="bg-card rounded-xl border">
+          <div className="rounded-xl border bg-card">
             <div className="border-b px-5 py-4">
               <p className="font-semibold">Filters</p>
             </div>

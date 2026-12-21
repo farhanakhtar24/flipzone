@@ -17,7 +17,9 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { categoryLabel } from "@/constant/CategoryGroups";
+import { parseProductFilters } from "@/lib/product-filters";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -28,37 +30,18 @@ type Props = {
 };
 
 const page = async ({ searchParams }: Props) => {
-  const pageParam = Number(searchParams.page);
-  const currentPage =
-    Number.isFinite(pageParam) && pageParam > 0 ? Math.floor(pageParam) : 1;
-
   const filters = {
-    search: searchParams.search as string | undefined,
-    priceRange: searchParams.priceRange
-      ? (searchParams.priceRange
-          .toString()
-          .replace(/[\[\]]/g, "")
-          .split(",")
-          .map(Number) as [number, number])
-      : undefined,
-    rating: searchParams.rating ? Number(searchParams.rating) : undefined,
-    discountPercentage: searchParams.discountPercentage
-      ? Number(searchParams.discountPercentage)
-      : undefined,
-    brand: searchParams.brand as string | undefined,
-    category: searchParams.category as string | undefined,
-    sortBy: searchParams.sortBy as string | undefined,
-    inStock: searchParams.inStock as string | undefined,
-    page: currentPage,
+    ...parseProductFilters(searchParams),
     pageSize: PAGE_SIZE,
   };
+  const currentPage = filters.page;
 
   const session = await auth();
 
   if (!session?.user?.id) {
     return (
       <Wrapper>
-        <div className="text-muted-foreground py-20 text-center">
+        <div className="py-20 text-center text-muted-foreground">
           Please sign in to browse products.
         </div>
       </Wrapper>
@@ -73,7 +56,7 @@ const page = async ({ searchParams }: Props) => {
   if (error || !data) {
     return (
       <Wrapper>
-        <div className="text-destructive py-20 text-center">
+        <div className="py-20 text-center text-destructive dark:text-red-400">
           {error ?? message}
         </div>
       </Wrapper>
@@ -85,6 +68,18 @@ const page = async ({ searchParams }: Props) => {
 
   const total = totalCount ?? data.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // An old link or bookmark can point past the end of a shorter list
+  if (currentPage > totalPages) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams)) {
+      const single = Array.isArray(value) ? value[0] : value;
+      if (single && key !== "page") params.set(key, single);
+    }
+    if (totalPages > 1) params.set("page", String(totalPages));
+    redirect(`/products?${params.toString()}`);
+  }
+
   const singleCategory =
     filters.category && !filters.category.includes(",")
       ? filters.category
@@ -123,15 +118,24 @@ const page = async ({ searchParams }: Props) => {
           </BreadcrumbList>
         </Breadcrumb>
 
-        <div className="flex items-start gap-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
           <FilterSection />
 
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 flex-1">
             {/* Toolbar */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">{total}</span>{" "}
-                products
+                {total === 1 ? "product" : "products"}
+                {filters.search && (
+                  <>
+                    {" "}
+                    for{" "}
+                    <span className="font-medium text-foreground">
+                      “{filters.search}”
+                    </span>
+                  </>
+                )}
                 {singleCategory && (
                   <>
                     {" "}

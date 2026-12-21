@@ -7,20 +7,12 @@ type Props = {
   cartData: IcartSummary;
 };
 
-const CartItemsSection = ({ cartData }: Props) => {
-  const { cart } = cartData;
-  const { items } = cart;
-  console.log({
-    items,
-  });
-
-  return (
-    <Card className="flex h-[63vh] w-[70%] flex-col divide-y overflow-auto">
-      {items.map((item, index) => {
-        return <CartItem key={index} item={item} />;
-      })}
-    </Card>
-  );
-};
+const CartItemsSection = ({ cartData }: Props) => (
+  <Card className="flex h-fit w-full min-w-0 flex-1 flex-col divide-y">
+    {cartData.cart.items.map((item) => (
+      <CartItem key={item.id} item={item} />
+    ))}
+  </Card>
+);
 
 export default CartItemsSection;

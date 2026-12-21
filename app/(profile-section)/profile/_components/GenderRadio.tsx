@@ -27,18 +27,16 @@ const GenderRadio = ({
       <div className="flex w-full items-center justify-between">
         <div className="flex w-full items-center gap-7 py-2">
           <span className="text-xl font-semibold">Gender</span>
-          <div
-            className="cursor-pointer text-sm font-semibold text-blue-500"
+          <button
+            type="button"
+            className="text-sm font-semibold text-primary hover:underline"
             onClick={onEditToggle}
           >
             {isEditing ? "Cancel" : "Edit"}
-          </div>
+          </button>
         </div>
         {isEditing && (
-          <Button
-            className="w-fit"
-            onClick={onSave}
-          >
+          <Button className="w-fit" disabled={isLoading} onClick={onSave}>
             {isLoading ? (
               <div className="h-5 w-5">
                 <Spinner className="text-white" />

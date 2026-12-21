@@ -43,7 +43,7 @@ const page = async ({ params }: Props) => {
   return (
     <Wrapper>
       <RecordView productId={id} />
-      <div className="py-8">
+      <div className="py-8 pb-24 lg:pb-8">
         <ProductPage product={product} />
 
         <div className="mt-16 space-y-12">

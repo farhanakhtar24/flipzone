@@ -12,15 +12,7 @@ const page = async () => {
     return <div>User not found</div>;
   }
 
-  const { data, error, message } = await getUserOrders();
-
-  if (error) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        {error}
-      </div>
-    );
-  }
+  const { data, message } = await getUserOrders();
 
   if (!data) {
     return (
@@ -32,6 +24,7 @@ const page = async () => {
 
   return (
     <div className="flex h-fit flex-col">
+      <h1 className="mb-5 text-2xl font-bold tracking-tight">Your orders</h1>
       <OrderList orders={data} />
     </div>
   );

@@ -36,17 +36,10 @@ export const getWishlistByUserId = async (): Promise<
       },
     });
 
-    if (!wishlist) {
-      return {
-        statusCode: 404,
-        success: false,
-        message: "Wishlist not found.",
-      };
-    }
-
+    // No wishlist row just means nothing has been saved yet
     const wishlistSummary: IWishlistSummary = {
-      wishlistId: wishlist.id,
-      items: wishlist.items,
+      wishlistId: wishlist?.id ?? "",
+      items: wishlist?.items ?? [],
     };
 
     return {

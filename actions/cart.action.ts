@@ -205,40 +205,11 @@ export const getUserCart = async (): Promise<ApiResponse<IcartSummary>> => {
       };
     }
 
-    // Calculate the total maximum retail price, discount, and final price
-    let totalMRP = 0;
-    let totalDiscount = 0;
-    let finalPrice = 0;
-    let totalQuantity = 0;
-
-    cart.items.forEach((item) => {
-      const productPrice = item.product.price;
-      const discountPercentage = item.product.discountPercentage || 0;
-      const quantity = item.quantity;
-
-      const itemMRP = productPrice / (1 - discountPercentage / 100);
-      const itemDiscount = itemMRP - productPrice;
-      const itemFinalPrice = productPrice * quantity;
-
-      totalMRP += itemMRP * quantity;
-      totalDiscount += itemDiscount * quantity;
-      finalPrice += itemFinalPrice;
-      totalQuantity += quantity;
-    });
-
-    const cartSummary: IcartSummary = {
-      cart,
-      totalMRP,
-      totalDiscount,
-      finalPrice,
-      totalQuantity,
-    };
-
     return {
       statusCode: 200,
       success: true,
       message: "Cart fetched successfully.",
-      data: cartSummary,
+      data: { cart },
     };
   } catch (error) {
     console.error("Error fetching cart:", error);
@@ -248,7 +219,8 @@ export const getUserCart = async (): Promise<ApiResponse<IcartSummary>> => {
   }
 };
 
-export const updateCartItemQuantity = async (values: {  cartItemId: string;
+export const updateCartItemQuantity = async (values: {
+  cartItemId: string;
   quantityChange: number;
 }): Promise<ApiResponse<null>> => {
   const session = await requireUser();
@@ -315,14 +287,14 @@ export const updateCartItemQuantity = async (values: {  cartItemId: string;
           return {
             statusCode: 200,
             success: true,
-            message: "Cart and cart item deleted as no items are left.",
+            message: "Removed from cart.",
           };
         }
 
         return {
           statusCode: 200,
           success: true,
-          message: "Cart item removed from cart.",
+          message: "Removed from cart.",
         };
       }
 
@@ -346,9 +318,7 @@ export const updateCartItemQuantity = async (values: {  cartItemId: string;
       return {
         statusCode: 200,
         success: true,
-        message: `Cart item quantity ${
-          quantityChange > 0 ? "increased" : "decreased"
-        } successfully.`,
+        message: "Quantity updated.",
       };
     });
 

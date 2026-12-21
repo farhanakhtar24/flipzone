@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import Spinner from "@/components/ui/spinner";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { AddressSchema } from "@/schemas/address";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Address } from "@prisma/client";
@@ -26,7 +26,7 @@ type Props = {
 };
 
 const AddressForm = ({ address, onDone }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const [loading, setLoading] = useState(false);
 
   const form = useForm<z.infer<typeof AddressSchema>>({
@@ -46,17 +46,12 @@ const AddressForm = ({ address, onDone }: Props) => {
 
   const onSubmit = async (values: z.infer<typeof AddressSchema>) => {
     setLoading(true);
-    const { message, error } = address
+    const res = address
       ? await updateAddress(address.id, values)
       : await addAddress(values);
     setLoading(false);
 
-    if (error) {
-      toast({ title: message, description: error, variant: "destructive" });
-      return;
-    }
-
-    toast({ title: message, variant: "success" });
+    if (!report(res)) return;
     if (!address) form.reset();
     onDone?.();
   };

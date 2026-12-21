@@ -1,126 +1,123 @@
 "use client";
 import React, { useState } from "react";
 import { saveForLater, updateCartItemQuantity } from "@/actions/cart.action";
-import RatingBox from "@/components/RatingBox/RatingBox";
 import { Button } from "@/components/ui/button";
-import { CardContent, CardTitle } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { IcartItemWithProduct } from "@/interfaces/actionInterface";
 import { originalPriceGetter, priceFormatter } from "@/util/helper";
-import { Bookmark } from "lucide-react";
+import { Heart, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { QuantitySelectorInputs, RemoveItemButton } from "./CartButtons";
+import Link from "next/link";
+import { QuantitySelectorInputs } from "./CartButtons";
 
 type Props = {
   item: IcartItemWithProduct;
 };
 
 const CartItem = ({ item }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
+  const [pending, setPending] = useState(false);
   const { product, quantity, id: cartItemId } = item;
-  const [isSaving, setIsSaving] = useState(false);
+  const { title, thumbnail, price, stock } = product;
+  const discount = product.discountPercentage ?? 0;
+  const href = `/products/${product.id}`;
 
-  let { title, thumbnail, price, discountPercentage, stock, rating } = product;
-
-  title = title ?? "";
-  thumbnail = thumbnail ?? "";
-  price = price ?? 0;
-  discountPercentage = discountPercentage ?? 0;
-  stock = stock ?? 0;
-  rating = rating ?? 0;
-
-  const formattedPrice = priceFormatter(price);
-  const originalPrice = originalPriceGetter(price, discountPercentage);
-
-  const handleQuantityUpdate = async (quantity: number) => {
-    const { message, error } = await updateCartItemQuantity({
-      cartItemId,
-      quantityChange: quantity,
+  const changeQuantity = async (quantityChange: number) => {
+    setPending(true);
+    report(await updateCartItemQuantity({ cartItemId, quantityChange }), {
+      silentSuccess: true,
     });
-
-    if (error) {
-      toast({
-        title: message,
-        description: error,
-        variant: "destructive",
-      });
-    } else if (message) {
-      toast({
-        title: message,
-        variant: "success",
-      });
-    }
+    setPending(false);
   };
 
   const handleSaveForLater = async () => {
-    setIsSaving(true);
-    const { message, error } = await saveForLater({ cartItemId });
-    setIsSaving(false);
-
-    if (error) {
-      toast({
-        title: message,
-        description: error,
-        variant: "destructive",
-      });
-    } else if (message) {
-      toast({ title: message, variant: "success" });
-    }
+    setPending(true);
+    report(await saveForLater({ cartItemId }));
+    setPending(false);
   };
 
   return (
-    <CardContent className="flex w-full flex-col gap-3 p-6">
-      <div className="flex flex-col gap-5 md:flex-row">
+    <div className="flex gap-4 p-4 sm:p-6">
+      <Link
+        href={href}
+        className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-secondary sm:h-32 sm:w-28"
+      >
         <Image
           src={thumbnail}
           alt={title}
-          width={999}
-          height={999}
-          className="w-full md:w-[15%]"
+          fill
+          sizes="112px"
+          className="object-cover"
         />
-        <div className="flex w-full flex-col justify-between md:w-[85%]">
-          <p className="text-xl font-semibold">{title}</p>
-          <div className="flex w-full flex-col gap-2">
-            <p className="text-sm text-muted-foreground">In Stock: {stock}</p>
-            <div className="flex items-baseline gap-3">
-              <CardTitle className="text-2xl">{formattedPrice}</CardTitle>
-              <p className="text-sm text-muted-foreground line-through">
-                {originalPrice}
-              </p>
-              {discountPercentage && (
-                <p className="text-sm font-semibold text-green-700">
-                  {discountPercentage}% off
-                </p>
-              )}
-              <RatingBox rating={rating} />
-            </div>
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <Link
+            href={href}
+            className="line-clamp-2 font-semibold hover:text-primary"
+          >
+            {title}
+          </Link>
+          <span className="shrink-0 font-bold">
+            {priceFormatter(price * quantity)}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span>{priceFormatter(price)}</span>
+          {discount > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground line-through">
+                {priceFormatter(originalPriceGetter(price, discount))}
+              </span>
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {Math.round(discount)}% off
+              </span>
+            </>
+          )}
+        </div>
+        {quantity > stock ? (
+          <p className="text-sm font-medium text-destructive dark:text-red-400">
+            {stock > 0
+              ? `Only ${stock} left. Lower the quantity to check out.`
+              : "Out of stock. Save it for later to check out."}
+          </p>
+        ) : stock <= 5 ? (
+          <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+            Only {stock} left
+          </p>
+        ) : null}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+          <QuantitySelectorInputs
+            quantity={quantity}
+            stock={stock}
+            disabled={pending}
+            handleQuantityUpdate={changeQuantity}
+          />
+          <div className="-mr-2 flex items-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSaveForLater}
+              disabled={pending}
+              className="px-2 text-muted-foreground"
+            >
+              <Heart className="mr-1.5 h-4 w-4" />
+              Save for later
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Remove ${title}`}
+              disabled={pending}
+              onClick={() => changeQuantity(-quantity)}
+              className="h-9 w-9 text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <QuantitySelectorInputs
-          quantity={quantity}
-          handleQuantityUpdate={handleQuantityUpdate}
-          stock={stock}
-        />
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleSaveForLater}
-            disabled={isSaving}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <Bookmark className="mr-1 h-4 w-4" />
-            Save for later
-          </Button>
-          <RemoveItemButton
-            handleQuantityUpdate={handleQuantityUpdate}
-            quantity={quantity}
-          />
-        </div>
-      </div>
-    </CardContent>
+    </div>
   );
 };
 

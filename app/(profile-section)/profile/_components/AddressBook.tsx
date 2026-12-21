@@ -4,7 +4,7 @@ import { deleteAddress } from "@/actions/address.action";
 import AddressForm from "@/components/Address/AddressForm";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/spinner";
-import { useToast } from "@/hooks/use-toast";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { Address } from "@prisma/client";
 import { MapPin, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -14,21 +14,15 @@ type Props = {
 };
 
 const AddressBook = ({ addresses }: Props) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleDelete = async (addressId: string) => {
     setDeletingId(addressId);
-    const { message, error } = await deleteAddress({ addressId });
+    report(await deleteAddress({ addressId }));
     setDeletingId(null);
-
-    toast({
-      title: message,
-      description: error,
-      variant: error ? "destructive" : "success",
-    });
   };
 
   return (
@@ -104,7 +98,7 @@ const AddressBook = ({ addresses }: Props) => {
                     aria-label="Delete address"
                     disabled={deletingId === address.id}
                     onClick={() => handleDelete(address.id)}
-                    className="rounded p-1.5 text-destructive hover:bg-muted"
+                    className="rounded p-1.5 text-destructive hover:bg-muted dark:text-red-400"
                   >
                     {deletingId === address.id ? (
                       <span className="inline-flex h-4 w-4">

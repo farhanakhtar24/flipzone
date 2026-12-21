@@ -19,7 +19,7 @@ export default function Error({
   return (
     <Wrapper>
       <div className="flex h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <AlertTriangle className="h-12 w-12 text-destructive" />
+        <AlertTriangle className="h-12 w-12 text-destructive dark:text-red-400" />
         <h2 className="text-2xl font-bold">Something went wrong</h2>
         <p className="max-w-md text-muted-foreground">
           An unexpected error occurred. Please try again.

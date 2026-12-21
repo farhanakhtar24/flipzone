@@ -1,6 +1,7 @@
 "use client";
 import RatingBox from "@/components/RatingBox/RatingBox";
-import { Review } from "@prisma/client";
+import { PublicReview } from "@/interfaces/actionInterface";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import dayjs from "dayjs";
 import { useSession } from "next-auth/react";
 import React, { useState } from "react";
@@ -11,18 +12,19 @@ import { deleteReview } from "@/actions/reviews.action";
 import Spinner from "@/components/ui/spinner";
 
 type Props = {
-  review: Review;
+  review: PublicReview;
   productId: string;
 };
 
 const ReviewItem = ({ productId, review }: Props) => {
   const { data: session } = useSession();
+  const report = useActionFeedback();
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const { comment, rating, reviewerName, date, reviewerId, id } = review;
 
-  const newdate = dayjs(date).format("MMM, YYYY");
+  const newdate = dayjs(date).format("MMM YYYY");
 
   return (
     <>
@@ -55,10 +57,7 @@ const ReviewItem = ({ productId, review }: Props) => {
                 className={`h-8 w-8 cursor-pointer rounded border bg-background p-2 transition-all hover:bg-muted active:scale-75 ${!(reviewerId && reviewerId === session?.user?.id) ? "hidden" : "block"}`}
                 onClick={async () => {
                   setIsDeleting(true);
-                  await deleteReview({
-                    reviewId: id,
-                    productId,
-                  });
+                  report(await deleteReview({ reviewId: id, productId }));
                   setIsDeleting(false);
                 }}
               >

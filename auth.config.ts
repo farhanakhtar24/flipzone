@@ -1,10 +1,12 @@
 import Github from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
-import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { getUserByEmail } from "@/actions/user.action";
 import type { NextAuthConfig } from "next-auth";
+import type { UserRole } from "@prisma/client";
 
+/**
+ * Edge-safe half of the auth setup, used directly by middleware. Nothing here
+ * may import Prisma or bcrypt — those live in auth.ts.
+ */
 export default {
   providers: [
     Github({
@@ -15,39 +17,17 @@ export default {
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
     }),
-    Credentials({
-      name: "Credentials",
-      credentials: {
-        email: {
-          label: "Email",
-          type: "email",
-        },
-        password: { label: "Password", type: "password" },
-      },
-      authorize: async (credentials) => {
-        if (!credentials || !credentials.email || !credentials.password) {
-          return null;
-        }
-
-        const email = credentials.email as string;
-
-        const user = await getUserByEmail(email);
-
-        if (!user) {
-          throw new Error("User not found");
-        }
-
-        const isMatch = await bcrypt.compare(
-          credentials.password as string,
-          user?.password as string,
-        );
-
-        if (!isMatch) {
-          throw new Error("Invalid password");
-        }
-
-        return user;
-      },
-    }),
   ],
+  session: { strategy: "jwt" },
+  pages: { signIn: "/auth", error: "/auth" },
+  callbacks: {
+    session({ token, session }) {
+      if (token.sub && session.user) session.user.id = token.sub;
+      if (token.role && session.user) {
+        session.user.role = token.role as UserRole;
+      }
+      return session;
+    },
+  },
+  trustHost: true,
 } satisfies NextAuthConfig;

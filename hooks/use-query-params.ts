@@ -46,6 +46,9 @@ export const useQueryParam = <T>({
         current.set(key, serializedValue);
       }
 
+      // A changed filter starts a new result list; page 5 of it may not exist
+      current.delete("page");
+
       const search = current.toString();
       const query = search ? `?${search}` : "";
       router.push(`${pathname}${query}`);

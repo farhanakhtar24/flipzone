@@ -37,6 +37,13 @@ export const sendOrderConfirmationEmail = async ({
     )
     .join("");
 
+  const shipping =
+    total - items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const shippingRow =
+    shipping > 0
+      ? `<tr><td style="padding:8px 0">Shipping</td><td style="text-align:right">$${shipping.toFixed(2)}</td></tr>`
+      : "";
+
   try {
     await resend.emails.send({
       from: "Flipzone <orders@flipzone.dev>",
@@ -45,7 +52,7 @@ export const sendOrderConfirmationEmail = async ({
       html: `
         <h1>Thanks for your order</h1>
         <p>We've received your payment. Track it any time in your <a href="${appUrl}/orders">order history</a>.</p>
-        <table style="width:100%;max-width:480px">${rows}
+        <table style="width:100%;max-width:480px">${rows}${shippingRow}
           <tr><td style="padding-top:12px;font-weight:bold">Total</td><td style="padding-top:12px;text-align:right;font-weight:bold">$${total.toFixed(2)}</td></tr>
         </table>
       `,

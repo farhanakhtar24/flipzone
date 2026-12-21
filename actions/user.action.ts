@@ -10,37 +10,7 @@ import { UpdateUserSchema } from "@/schemas/user";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-export const getUserById = async (id: string) => {
-  try {
-    const user = await db.user.findUnique({
-      where: {
-        id,
-      },
-    });
-    return user;
-  } catch (error) {
-    console.error(error);
-    return null;
-  }
-};
-
-export const getUserByEmail = async (email: string) => {
-  try {
-    const user = await db.user.findUnique({
-      where: {
-        email,
-      },
-    });
-    return user;
-  } catch (error) {
-    console.error(error);
-    return null;
-  }
-};
-
-export const updateUser = async (
-  values: z.infer<typeof UpdateUserSchema>,
-) => {
+export const updateUser = async (values: z.infer<typeof UpdateUserSchema>) => {
   const session = await requireUser();
   if (!session) return unauthorizedResponse();
 

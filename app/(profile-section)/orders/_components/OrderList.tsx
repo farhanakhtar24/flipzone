@@ -1,8 +1,7 @@
 import { IOrderSummary } from "@/interfaces/actionInterface";
-import Link from "next/link";
 import React from "react";
 import OrderListItem from "./OrderListItem";
-import { Button } from "@/components/ui/button";
+import EmptyState from "@/components/EmptyState";
 import { ShoppingBag } from "lucide-react";
 import { PAGE_ROUTES } from "@/routes";
 
@@ -13,20 +12,13 @@ type Props = {
 const OrderList = ({ orders }: Props) => {
   if (orders.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-        <span className="bg-primary/10 text-primary flex h-16 w-16 items-center justify-center rounded-full">
-          <ShoppingBag className="h-8 w-8" />
-        </span>
-        <div>
-          <p className="text-lg font-semibold">No orders yet</p>
-          <p className="text-muted-foreground mt-1 text-sm">
-            When you place an order, it&rsquo;ll show up here.
-          </p>
-        </div>
-        <Button asChild>
-          <Link href={PAGE_ROUTES.PRODUCTS}>Start shopping</Link>
-        </Button>
-      </div>
+      <EmptyState
+        icon={ShoppingBag}
+        title="No orders yet"
+        description="When you place an order, you can track it here."
+        actionLabel="Start shopping"
+        actionHref={PAGE_ROUTES.PRODUCTS}
+      />
     );
   }
 

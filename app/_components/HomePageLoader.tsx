@@ -22,24 +22,41 @@ const HomePageLoader = ({ categories }: { categories: Category[] }) => {
     typeof window === "undefined" ? [] : getRecentlyViewedIds(),
   );
 
+  const [railsError, setRailsError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getHomeRails(recommendedIds), getCartAndWishlistIds()]).then(
-      ([railsRes, statusRes]) => {
+    setRailsError(false);
+
+    getHomeRails(recommendedIds)
+      .then((res) => {
         if (cancelled) return;
-        if (railsRes.success && railsRes.data) setRails(railsRes.data);
-        if (statusRes.success && statusRes.data) setStatus(statusRes.data);
-      },
-    );
+        if (res.success && res.data) setRails(res.data);
+        else setRailsError(true);
+      })
+      .catch(() => {
+        if (!cancelled) setRailsError(true);
+      });
+
+    // Signed-out visitors get a 401 here, which just means nothing is saved
+    getCartAndWishlistIds()
+      .then((res) => {
+        if (!cancelled && res.success && res.data) setStatus(res.data);
+      })
+      .catch(() => undefined);
+
     return () => {
       cancelled = true;
     };
-  }, [recommendedIds]);
+  }, [recommendedIds, attempt]);
 
   return (
     <HomePage
       categories={categories}
       rails={rails}
+      railsError={railsError}
+      onRetry={() => setAttempt((n) => n + 1)}
       cartIds={status?.cartIds ?? []}
       wishlistIds={status?.wishlistIds ?? []}
     />

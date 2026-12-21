@@ -1,25 +1,18 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "../ui/button";
 import Spinner from "../ui/spinner";
 import { addToCart } from "@/actions/product.action";
-import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "nextjs-toploader/app";
 import { wishlistItem } from "@/actions/wishlist.action";
 import { FiHeart } from "react-icons/fi";
 import { PAGE_ROUTES } from "@/routes";
 import { useCartDrawer } from "@/context/CartDrawerContext";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 type BuyNowButtonProps = {
   productId: string;
-  isBuyingNow: boolean;
-  setIsBuyingNow: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-type AddingToCartProps = {
-  productId: string;
-  isAddingToCart: boolean;
-  setIsAddingToCart: React.Dispatch<React.SetStateAction<boolean>>;
+  isInCart: boolean;
 };
 
 type WishlistingProps = {
@@ -27,149 +20,118 @@ type WishlistingProps = {
   isWishlisted: boolean;
 };
 
-const BuyNowButton = ({
-  productId,
-  isBuyingNow,
-  setIsBuyingNow,
-}: BuyNowButtonProps) => {
+const BuyNowButton = ({ productId, isInCart }: BuyNowButtonProps) => {
   const router = useRouter();
+  const report = useActionFeedback();
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
-    if (productId) {
-      setIsBuyingNow(true);
-      await addToCart({ productId });
+    setLoading(true);
+    // Already in the cart: go straight there instead of adding a second one
+    if (
+      isInCart ||
+      report(await addToCart({ productId }), { silentSuccess: true })
+    ) {
       router.push(PAGE_ROUTES.CART);
-      setIsBuyingNow(false);
     }
+    setLoading(false);
   };
 
   return (
     <Button
       className="w-full"
       size="lg"
-      disabled={isBuyingNow}
+      disabled={loading}
       onClick={handleSubmit}
     >
-      {isBuyingNow ? (
-        <div className="h-5 w-5">
-          <Spinner className="text-white" />
-        </div>
+      {loading ? (
+        <span className="h-5 w-5">
+          <Spinner className="text-primary-foreground" />
+        </span>
       ) : (
-        <>Buy Now</>
+        "Buy now"
       )}
     </Button>
   );
 };
 
-const AddToCartButton = ({
-  productId,
-  isAddingToCart,
-  setIsAddingToCart,
-}: AddingToCartProps) => {
-  const { toast } = useToast();
+const AddToCartButton = ({ productId }: { productId: string }) => {
   const { setOpen } = useCartDrawer();
+  const report = useActionFeedback();
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
-    if (productId) {
-      setIsAddingToCart(true);
-
-      const { error, message } = await addToCart({
-        productId,
-      });
-
-      if (error) {
-        toast({
-          title: message,
-          description: error,
-          variant: "destructive",
-        });
-        setIsAddingToCart(false);
-        return;
-      }
-
-      if (message) {
-        toast({
-          title: message,
-          variant: "success",
-        });
-      }
-
-      // Open the mini-cart so the user sees what just landed in their bag.
+    setLoading(true);
+    // The drawer is the confirmation; a toast would cover its checkout button
+    if (report(await addToCart({ productId }), { silentSuccess: true })) {
       setOpen(true);
-      setIsAddingToCart(false);
     }
+    setLoading(false);
   };
 
   return (
     <Button
       variant="outline"
       size="lg"
-      className="w-full"
-      disabled={isAddingToCart}
+      className="w-full px-2"
+      disabled={loading}
       onClick={handleSubmit}
     >
-      {isAddingToCart ? (
-        <div className="h-5 w-5">
-          <Spinner className="text-slate-800" />
-        </div>
+      {loading ? (
+        <span className="h-5 w-5">
+          <Spinner className="text-foreground" />
+        </span>
       ) : (
-        <>Add to Cart</>
+        "Add to cart"
       )}
     </Button>
   );
 };
 
 const GoToCartButton = () => {
-  const router = useRouter();
+  const { setOpen } = useCartDrawer();
   return (
     <Button
-      variant="outline"
+      variant="secondary"
       size="lg"
-      className="w-full"
-      onClick={() => {
-        router.push(PAGE_ROUTES.CART);
-      }}
+      className="w-full px-2"
+      onClick={() => setOpen(true)}
     >
-      Go to Cart
+      View in cart
     </Button>
   );
 };
 
 const WishListButton = ({ productId, isWishlisted }: WishlistingProps) => {
-  const { toast } = useToast();
+  const report = useActionFeedback();
+  const [saved, setSaved] = useState(isWishlisted);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => setSaved(isWishlisted), [isWishlisted]);
 
   const handleSubmit = async () => {
-    if (productId) {
-      const { error, message } = await wishlistItem({
-        productId,
-        wishListedItem: !isWishlisted,
-      });
-
-      if (error) {
-        toast({
-          title: message,
-          description: error,
-          variant: "destructive",
-        });
-      } else if (message) {
-        toast({
-          title: message,
-          variant: "success",
-        });
-      }
-    }
+    const next = !saved;
+    // Fill the heart right away, and put it back if saving fails
+    setSaved(next);
+    setPending(true);
+    const ok = report(await wishlistItem({ productId, wishListedItem: next }), {
+      silentSuccess: true,
+    });
+    if (!ok) setSaved(!next);
+    setPending(false);
   };
 
   return (
     <button
       type="button"
-      aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
-      aria-pressed={isWishlisted}
+      aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
+      aria-pressed={saved}
+      disabled={pending}
       className="h-full w-full cursor-pointer rounded-full border bg-background p-2 transition-all hover:bg-muted active:scale-75"
       onClick={handleSubmit}
     >
       <FiHeart
-        className={`h-full w-full ${isWishlisted ? "fill-red-500 text-red-500" : "text-muted-foreground"}`}
+        className={`h-full w-full transition-colors ${saved ? "fill-red-500 text-red-500" : "text-muted-foreground"}`}
       />
     </button>
   );

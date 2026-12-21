@@ -41,7 +41,11 @@ export const addAddress = async (
 
   const validated = AddressSchema.safeParse(values);
   if (!validated.success) {
-    return { statusCode: 400, success: false, message: "Invalid address data." };
+    return {
+      statusCode: 400,
+      success: false,
+      message: "Invalid address data.",
+    };
   }
 
   try {
@@ -62,7 +66,8 @@ export const addAddress = async (
           ...validated.data,
           line2: validated.data.line2 || null,
           phone: validated.data.phone || null,
-          isDefault: validated.data.isDefault ?? existing === 0,
+          // The first address is always the default, whatever the checkbox says
+          isDefault: validated.data.isDefault || existing === 0,
           userId: session.user.id,
         },
       });
@@ -85,7 +90,11 @@ export const updateAddress = async (
 
   const validated = AddressSchema.safeParse(values);
   if (!validated.success) {
-    return { statusCode: 400, success: false, message: "Invalid address data." };
+    return {
+      statusCode: 400,
+      success: false,
+      message: "Invalid address data.",
+    };
   }
 
   try {

@@ -16,7 +16,7 @@ const PhotoSection = ({ product }: Props) => {
   return (
     <div className="flex flex-col-reverse gap-4 md:flex-row">
       {/* Thumbnail rail */}
-      <div className="flex gap-3 overflow-x-auto md:max-h-[480px] md:flex-col md:overflow-y-auto">
+      <div className="flex shrink-0 gap-3 overflow-x-auto md:max-h-[480px] md:flex-col md:overflow-y-auto">
         {images.map((image, index) => (
           <button
             key={index}
@@ -25,7 +25,7 @@ const PhotoSection = ({ product }: Props) => {
             onClick={() => setCurrentImage(image)}
             onMouseEnter={() => setCurrentImage(image)}
             className={cn(
-              "bg-secondary relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors",
+              "relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-secondary transition-colors",
               currentImage === image ? "border-primary" : "border-transparent",
             )}
           >
@@ -40,7 +40,7 @@ const PhotoSection = ({ product }: Props) => {
         ))}
       </div>
       {/* Main image */}
-      <div className="bg-secondary relative aspect-square w-full overflow-hidden rounded-xl">
+      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-secondary">
         <Image
           src={currentImage}
           alt={title}

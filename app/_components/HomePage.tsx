@@ -2,14 +2,13 @@ import Link from "next/link";
 import { Category } from "@prisma/client";
 import Wrapper from "@/components/Wrapper/Wrapper";
 import ProductRail from "@/components/Product/ProductRail";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import HeroCarousel, { HeroSlide } from "./HeroCarousel";
 import RecentlyViewedRail from "@/components/Product/RecentlyViewedRail";
 import { HomeRails } from "@/actions/product.action";
 import { PAGE_ROUTES } from "@/routes";
-import {
-  CATEGORY_GROUPS,
-} from "@/constant/CategoryGroups";
+import { CATEGORY_GROUPS } from "@/constant/CategoryGroups";
 import {
   Cpu,
   Gem,
@@ -37,7 +36,8 @@ const HERO_SLIDES: HeroSlide[] = [
   {
     eyebrow: "Fresh drops",
     title: "Wardrobe staples, upgraded",
-    subtitle: "New arrivals across fashion — dresses, sneakers, watches & more.",
+    subtitle:
+      "New arrivals across fashion — dresses, sneakers, watches & more.",
     ctaLabel: "Shop fashion",
     ctaHref: `${PAGE_ROUTES.PRODUCTS}?category=womens-dresses,mens-shoes,tops`,
     gradient: "from-rose-500 via-pink-500 to-fuchsia-600",
@@ -85,17 +85,27 @@ const RailSkeleton = () => (
 type Props = {
   categories: Category[];
   rails: HomeRails | null;
+  railsError: boolean;
+  onRetry: () => void;
   cartIds: string[];
   wishlistIds: string[];
 };
 
-const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
+const HomePage = ({
+  categories,
+  rails,
+  railsError,
+  onRetry,
+  cartIds,
+  wishlistIds,
+}: Props) => {
   const categoryCounts = new Map(categories.map((c) => [c.name, c]));
 
   return (
     <Wrapper>
-      <div className="space-y-14 py-8">
+      <div className="space-y-10 py-6 md:space-y-14 md:py-8">
         {/* Hero carousel */}
+        <h1 className="sr-only">Flipzone</h1>
         <HeroCarousel slides={HERO_SLIDES} />
 
         {/* Value props */}
@@ -103,9 +113,9 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
           {VALUE_PROPS.map(({ icon: Icon, label }) => (
             <div
               key={label}
-              className="bg-card flex items-center gap-3 rounded-xl border p-4 text-sm"
+              className="flex items-center gap-3 rounded-xl border bg-card p-4 text-sm"
             >
-              <Icon className="text-primary h-5 w-5 shrink-0" />
+              <Icon className="h-5 w-5 shrink-0 text-primary" />
               <span className="font-medium">{label}</span>
             </div>
           ))}
@@ -119,7 +129,7 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
             </h2>
             <Link
               href="/categories"
-              className="text-primary text-sm font-medium hover:underline"
+              className="text-sm font-medium text-primary hover:underline"
             >
               All categories
             </Link>
@@ -137,14 +147,14 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
                   href={`${PAGE_ROUTES.PRODUCTS}?category=${group.leaves
                     .map((l) => l.slug)
                     .join(",")}`}
-                  className="group bg-card hover:ring-primary/30 flex flex-col gap-3 rounded-xl border p-5 transition-all hover:shadow-md hover:ring-1"
+                  className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition-all hover:shadow-md hover:ring-1 hover:ring-primary/30"
                 >
-                  <span className="bg-primary/10 text-primary group-hover:bg-primary flex h-11 w-11 items-center justify-center rounded-lg transition-colors group-hover:text-primary-foreground">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
                     <p className="font-semibold">{group.label}</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-xs text-muted-foreground">
                       {count} departments
                     </p>
                   </div>
@@ -154,31 +164,43 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
           </div>
         </section>
 
+        {railsError && (
+          <div className="flex flex-col items-center gap-3 rounded-xl border p-8 text-center">
+            <p className="text-muted-foreground">
+              We couldn&apos;t load today&apos;s picks.
+            </p>
+            <Button variant="outline" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        )}
+
         {/* Deal strip */}
         {rails ? (
-          <section className="bg-primary/5 ring-primary/10 rounded-2xl p-6 ring-1">
+          <section className="rounded-2xl bg-primary/5 p-6 ring-1 ring-primary/10">
             <ProductRail
-              title="Top deals — up to 50% off"
+              title="Top deals"
+              subtitle="The biggest discounts in stock right now"
               products={rails.deals}
               viewAllHref={`${PAGE_ROUTES.PRODUCTS}?discountPercentage=25&sortBy=discountPercentage:desc`}
               cartIds={cartIds}
               wishlistIds={wishlistIds}
             />
           </section>
-        ) : (
+        ) : railsError ? null : (
           <RailSkeleton />
         )}
 
-        {/* Bestsellers */}
+        {/* Highest rated */}
         {rails ? (
           <ProductRail
-            title="Bestsellers"
+            title="Top rated"
             products={rails.bestsellers}
             viewAllHref={`${PAGE_ROUTES.PRODUCTS}?sortBy=rating:desc`}
             cartIds={cartIds}
             wishlistIds={wishlistIds}
           />
-        ) : (
+        ) : railsError ? null : (
           <RailSkeleton />
         )}
 
@@ -189,14 +211,13 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
         {rails ? (
           <ProductRail
             title="Picked for you"
+            subtitle="Based on what you've viewed, saved and bought"
             products={rails.recommended}
             viewAllHref={PAGE_ROUTES.PRODUCTS}
             cartIds={cartIds}
             wishlistIds={wishlistIds}
           />
-        ) : (
-          <RailSkeleton />
-        )}
+        ) : null}
 
         {/* New arrivals */}
         {rails ? (
@@ -207,7 +228,7 @@ const HomePage = ({ categories, rails, cartIds, wishlistIds }: Props) => {
             cartIds={cartIds}
             wishlistIds={wishlistIds}
           />
-        ) : (
+        ) : railsError ? null : (
           <RailSkeleton />
         )}
       </div>
